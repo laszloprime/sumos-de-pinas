@@ -1,8 +1,8 @@
 // ===================== SUMOS DE PIÑAS 3D — juego principal =====================
-import * as THREE from '../lib/three.module.min.js?v=3d4';
-import { RoomEnvironment } from '../lib/RoomEnvironment.js?v=3d4';
-import { CHARS, ROSTER_IDS, makeSumo, poseSumo } from './models.js?v=3d4';
-import { STAGES, buildStage } from './stages.js?v=3d4';
+import * as THREE from '../lib/three.module.min.js?v=3d5';
+import { RoomEnvironment } from '../lib/RoomEnvironment.js?v=3d5';
+import { CHARS, ROSTER_IDS, makeSumo, poseSumo } from './models.js?v=3d5';
+import { STAGES, buildStage } from './stages.js?v=3d5';
 
 const $ = id => document.getElementById(id);
 const canvas = $('c');
@@ -42,6 +42,7 @@ function sfx(type, v = 1) {
   else if (type === 'ko') { o.type = 'sawtooth'; o.frequency.setValueAtTime(400, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.9); env(0.35, 1.0); noise(0.9, 0.4 * v); }
   else if (type === 'menu') { o.type = 'square'; o.frequency.setValueAtTime(660, t); env(0.06, 0.07); }
   else if (type === 'ok') { o.type = 'square'; o.frequency.setValueAtTime(520, t); o.frequency.setValueAtTime(780, t + 0.07); env(0.08, 0.16); }
+  else if (type === 'glass') { o.type = 'triangle'; o.frequency.setValueAtTime(3200, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.35); env(0.3, 0.4); noise(0.45, 0.5 * v); setTimeout(() => { try { noise(0.2, 0.25 * v); } catch (e) {} }, 90); }
   else if (type === 'throw') { o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.2); env(0.1, 0.2); }
 }
 function noise(d, v) { if (!AC) return; const n = AC.sampleRate * d | 0, b = AC.createBuffer(1, n, AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = AC.createBufferSource(), gn = AC.createGain(); s.buffer = b; gn.gain.value = v; s.connect(gn); gn.connect(AC.destination); s.start(); }
@@ -130,13 +131,17 @@ function snapshot(w, h) { renderer.setPixelRatio(1); renderer.setSize(w, h, fals
 function restoreSize() { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DPR_MAX)); onResize(); }
 function makePortraits() {
   useStage(2); G.S.group.visible = false; const bg = scene.background; scene.fog = null;
+  // aislar: ocultar a los luchadores del menú (y cualquier otra cosa) para que cada retrato muestre SOLO su luchador
+  const hidden = []; for (const m of menuActors) { if (m.root.visible) { m.root.visible = false; hidden.push(m.root); } }
+  const hiddenF = []; for (const f of G.F) { if (f.m && f.m.root.visible) { f.m.root.visible = false; hiddenF.push(f.m.root); } }
   for (const id of ROSTER_IDS) {
-    const m = menuModel(id); scene.add(m.root); m.root.position.set(0, 0, 0); poseSumo(m, { t: 0.3, facing: 1, state: 'idle' }, 1);
+    const m = menuModel(id); scene.add(m.root); m.root.visible = true; m.root.position.set(0, 0, 0); poseSumo(m, { t: 0.3, facing: 1, state: 'idle' }, 1);
     m.root.rotation.y = 0.55; const s = m.C.scale; snapshot(320, 320);
     scene.background = new THREE.Color(CHARS[id].ui).multiplyScalar(0.35);
     camera.position.set(1.2 * s, 5.2 * s, 19 * s); camera.lookAt(0, 4.8 * s, 0);
     renderer.render(scene, camera); PORTRAIT[id] = canvas.toDataURL('image/jpeg', 0.88); scene.remove(m.root);
   }
+  for (const r of hidden) r.visible = true; for (const r of hiddenF) r.visible = true;
   scene.background = bg; G.S.group.visible = true;
   for (let i = 0; i < 3; i++) { useStage(i); snapshot(480, 270); camera.position.set(0, 12, 70); camera.lookAt(0, 6, 0); renderer.render(scene, camera); STAGE_IMG[i] = canvas.toDataURL('image/jpeg', 0.85); }
   restoreSize();
@@ -468,7 +473,7 @@ function renderChars() {
   for (let p = 0; p < 2; p++) { const el = $('side' + p); if (p === 1 && G.mode === 'normal') { el.innerHTML = '<div class="pl" style="color:' + PCOL[1] + '">CPU</div><div class="big">¿?</div><p>Te esperan rivales al azar entre 12 sumos y el jefe final en el Templo del Jugo.</p>'; continue; }
     const id = ROSTER_IDS[G.sel.cur[p]], C = CHARS[id];
     el.innerHTML = '<div class="pl" style="color:' + PCOL[p] + '">JUGADOR ' + (p + 1) + '</div><img src="' + PORTRAIT[id] + '"><div class="big" style="color:' + C.ui + '">' + C.name.toUpperCase() + '</div><div>' + C.tag + '</div><div class="st">Especial: ' + C.special.name + '</div><div>Peso: ' + '■'.repeat(Math.round(C.weight * 4)) + '</div>' + (G.sel.lock[p] ? '<div class="ready">¡LISTO!</div>' : ''); }
-  $('charsHint').textContent = G.mode === 'normal' ? 'Flechas / WASD elegir · ENTER / F confirmar · Esc volver' : 'J1: WASD + F · J2: Flechas + K · Esc volver';
+  $('charsHint').textContent = G.mode === 'normal' ? 'MODO NORMAL · elige tu luchador (A/D/W/S · F confirmar · G cancelar · o toca)' : 'J1: A/D/W/S elegir · F confirmar · G cancelar        J2: flechas elegir · K confirmar · L cancelar';
   if (G.state === 'chars') setupMenuStage('select');
 }
 function buildStages() { const sg = $('stageGrid'); sg.innerHTML = ''; STAGES.forEach((s, i) => { const d = document.createElement('div'); d.className = 'scard'; d.innerHTML = '<img src="' + STAGE_IMG[i] + '"><div><b>' + s.name.toUpperCase() + '</b><br><small>' + s.sub + '</small></div>'; d.addEventListener('click', () => { audio(); G.stageSel = i; renderStages(); menuAction(0, 'ok'); }); sg.appendChild(d); }); }
@@ -520,7 +525,7 @@ function arcadeLadder() {
 function arcadeFight() { const A = G.arc; startFight(A.pid, A.rivals[A.idx], A.idx, [0.3, 0.55, 0.85][A.idx] + A.continues * 0.0); }
 
 // ---------- Combate ----------
-function clearFight() { for (const f of G.F) removeFighter(f); G.F = []; for (const p of G.projs) scene.remove(p.mesh); G.projs = []; G.winner = null; G.ending = 0; }
+function clearFight() { clearVictoryFx(); for (const f of G.F) removeFighter(f); G.F = []; for (const p of G.projs) scene.remove(p.mesh); G.projs = []; G.winner = null; G.ending = 0; }
 function startFight(a, b, stage, cpuLevel) {
   clearFight(); for (const m of menuActors) scene.remove(m.root); menuActors = [];
   useStage(stage); const S = G.S;
@@ -545,7 +550,7 @@ function tickFight(dt) {
   const live = G.phase === 'fight' || G.phase === 'end';
   if (G.phase === 'fight') { G.timer -= dt; if (G.timer <= 0) { G.timer = 0; endMatch(); } }
   if (G.phase === 'end' && G.phaseT > 1.4 && !G.winner) { G.slow = 1; const w = decideWinner(); G.winner = w || G.F[0]; G.draw = !w; G.phase = 'win'; G.phaseT = 0; for (const p of G.projs) scene.remove(p.mesh); G.projs = []; if (w) { if (w.dead) respawn(w); w.revive = 0; w.rev.visible = false; w.inv = 99; } }
-  if (G.phase === 'win') { const w = G.winner; w.state = G.phaseT < 1.6 ? 'win' : 'drink'; w.face2 = 'happy'; w.vx = 0; physics(w, dt, w.ground); if (G.phaseT > 3.6 && G.state === 'fight') showResult(); return; }
+  if (G.phase === 'win') { const w = G.winner; updateVictory(w, dt); w.face2 = 'happy'; w.vx = 0; physics(w, dt, w.ground); const fin = G.arc && G.arc.idx >= 2 && w.cpu == null; if (G.phaseT > (fin ? 8.5 : 6.2) && G.state === 'fight') { clearVictoryFx(); showResult(); } return; }
   if (G.hitlag > 0) { G.hitlag -= dt; return; }
   const sdt = dt * G.slow;
   for (const f of G.F) { f.prev = f.inp; if (!live || G.phase === 'count') { f.inp = {}; continue; } const o = G.F.find(x => x !== f); f.inp = f.cpu != null ? cpuInput(f, o, sdt) : readInput(f.p); }
@@ -557,6 +562,7 @@ function poseFighters(dt) {
   for (const f of G.F) if (!f.dead && f.C.sweaty) { if (f.mouseOut > 0) f.mouseOut -= dt; if (Math.random() < dt * 6) { const a = Math.random() * Math.PI; fxSprite(puffTex, f.x + Math.cos(a) * 2.5 * f.sc, f.y + (4 + Math.random() * 2) * f.sc, 2, 0.5, 0x9fdcff, 0.6, false, Math.cos(a) * 6, 4 + Math.random() * 4, 0.6); } }
   for (const f of G.F) if (!f.dead && f.C.kid) { if (Math.random() < dt * 0.4) { fxSprite(grrTex, f.x - f.face * 2, f.y + 7.5 * f.sc, 2, 3, 0xffffff, 1.2, false, -f.face, 3, 1.1); G.fx[G.fx.length - 1].ax = 2; } if (Math.random() < dt * 3) { for (const s of [-1, 1]) fxSprite(puffTex, f.x + s * 1.2 * f.sc, f.y + 6.6 * f.sc, 0.5, 0.8, f.pct >= 100 ? 0xff9a9a : 0xffffff, 0.6, false, s * 3, 4, 2.4); } }
   for (const f of G.F) { if (f.dead) continue; if (f.C.drunk && Math.random() < dt * 0.45) { const sp = fxSprite(hicTex, f.x + f.face * 2, f.y + 7 * f.sc, 2, 3, 0xffffff, 1.4, false, f.face * 1.5, 3, 1.1); G.fx[G.fx.length - 1].ax = 2; } const m = f.m; m.root.position.set(f.x, f.y, 0);
+    if (f === G.winner && (G.phase === 'win' || G.state === 'result' || G.state === 'ending') && G.arc && G.arc.idx >= 2 && G.winner.cpu == null) { const vs = 1.22; m.root.scale.x *= vs; m.root.scale.y *= vs; m.root.scale.z *= vs; }
     const blink = f.inv > 0 && f.revive <= 0 && Math.floor(G.t * 20) % 2 === 0;
     m.root.visible = !blink || G.phase === 'win';
     poseSumo(m, { t: f.animT, facing: f.face, state: f.state, k: f.k || 0, vy: f.vy, vx: f.vx, impact: f.impact, flash: f.flash, mouseOut: f.mouseOut > 0, face: f.face2, shield: f.state === 'shield' ? Math.max(0.15, f.shield) : 0, color: PCOL[f.p], rolldir: (f.rollDir || f.face) * f.face, rt: f.af / 60 }, dt);
@@ -599,7 +605,7 @@ function loop(now) {
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('show'); }
   if (G.state === 'fight' || G.state === 'result' || G.state === 'ending' || G.state === 'cont') {
     if (G.state === 'fight') { acc += dt; let n = 0; while (acc >= STEP && n < 6) { tickFight(STEP); acc -= STEP; n++; } updHud(); }
-    else if (G.winner) { G.phaseT += dt; const w = G.winner; w.state = G.state === 'cont' ? 'idle' : 'drink'; }
+    else if (G.winner) { G.phaseT += dt; const w = G.winner; w.state = G.state === 'cont' ? 'idle' : (G.vicPose || 'drink'); }
     if (G.state === 'cont') { G.contT -= dt; if (G.contT <= 0) goTitle(); else if (Math.ceil(G.contT) !== Math.ceil(G.contT + dt)) G.contDraw(); }
     poseFighters(dt); updFx(dt); updCamera(dt, G.phase === 'win' || G.state !== 'fight' ? 'win' : 'fight');
   } else { animMenu(dt); updFx(dt); updCamera(dt, G.state === 'title' || G.state === 'controls' ? 'title' : G.state === 'chars' ? 'select' : G.state === 'stages' ? 'title' : 'title'); }
@@ -621,3 +627,45 @@ function init() {
 setTimeout(init, 30);
 window.__sim = (n, both) => { for (let i = 0; i < n; i++) { tickFight(STEP); if (G.state !== 'fight') break; } poseFighters(1 / 60); updCamera(1, G.phase === 'win' ? 'win' : 'fight'); return G.F.map(f => [f.id, +f.x.toFixed(1), +f.y.toFixed(1), Math.round(f.pct), f.stocks, f.state, f.kos]); };
 window.__cpuAll = (a, b) => { G.F[0].cpu = a; G.F[1].cpu = b; };
+
+// ---------- Secuencia de victoria: toma el jugo, tira el vaso, se rompe, pose única ----------
+let vic = null;
+const shardMat = new THREE.MeshPhysicalMaterial({ color: 0xdff4ff, roughness: 0.05, transparent: true, opacity: 0.75, side: THREE.DoubleSide });
+const juiceMat = new THREE.MeshStandardMaterial({ color: 0xffc21a, emissive: 0xff9a00, emissiveIntensity: 0.4 });
+function clearVictoryFx() { if (!vic) return; for (const o of vic.objs) scene.remove(o); vic = null; }
+function updateVictory(w, dt) {
+  const t = G.phaseT;
+  if (!vic || vic.w !== w) { clearVictoryFx(); vic = { w, objs: [], thrown: null, smashed: false, shards: [] }; }
+  if (t < 2.6) w.state = 'drink';
+  else if (t < 3.3) w.state = 'throwglass';
+  else w.state = 'vpose';
+  G.vicPose = w.state;
+  if (t >= 2.6 && !vic.thrown && !vic.smashed) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 1.2, 18, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.45 })));
+    const j = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.4, 0.25, 18), juiceMat); j.position.y = -0.4; g.add(j);
+    const hx = w.x + w.face * 2.2 * w.sc; g.position.set(hx, w.y + 5.5 * w.sc, 1.5); g.scale.setScalar(w.sc);
+    scene.add(g); vic.objs.push(g); vic.thrown = { g, vx: w.face * 4.5, vy: 3 };
+    sfx('throw');
+  }
+  if (vic.thrown) {
+    const th = vic.thrown, g = th.g; th.vy -= 22 * dt; g.position.x += th.vx * dt; g.position.y += th.vy * dt; g.rotation.z += dt * 9;
+    if (g.position.y <= w.y + 0.6) {
+      const px = g.position.x, py = w.y + 0.1; scene.remove(g); vic.thrown = null; vic.smashed = true;
+      const fin = G.arc && G.arc.idx >= 2, n = fin ? 34 : 20;
+      sfx('glass', fin ? 1.3 : 1); G.shake = fin ? 1.4 : 0.9;
+      for (let i = 0; i < n; i++) {
+        const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.25 + Math.random() * 0.35), shardMat); sh.position.set(px, py + 0.3, 1.5 + (Math.random() - 0.5) * 1.5); sh.scale.setScalar(w.sc);
+        scene.add(sh); vic.objs.push(sh);
+        vic.shards.push({ m: sh, vx: (Math.random() - 0.5) * 12, vy: 4 + Math.random() * 9, vz: (Math.random() - 0.5) * 6, r: Math.random() * 10 });
+      }
+      for (let i = 0; i < (fin ? 40 : 24); i++) fxSprite(puffTex, px + (Math.random() - 0.5) * 2, py + 0.5, 1.2, 0.7 + Math.random() * 0.4, i % 3 ? 0xffc21a : 0xffe27a, 0.9, false, (Math.random() - 0.5) * 12, 3 + Math.random() * 8, 1.2);
+      const puddle = new THREE.Mesh(new THREE.CircleGeometry(1.6 * w.sc, 24), new THREE.MeshStandardMaterial({ color: 0xffb400, transparent: true, opacity: 0.8 })); puddle.rotation.x = -Math.PI / 2; puddle.position.set(px, py + 0.05, 1.5); puddle.scale.set(0.2, 0.2, 1); scene.add(puddle); vic.objs.push(puddle); vic.puddle = puddle;
+    }
+  }
+  if (vic.puddle && vic.puddle.scale.x < 1) { vic.puddle.scale.x += dt * 3; vic.puddle.scale.y += dt * 3; if (vic.puddle.scale.x > 1) vic.puddle.scale.set(1, 1, 1); }
+  for (const s of vic.shards) {
+    s.vy -= 24 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt; s.m.rotation.x += s.r * dt; s.m.rotation.y += s.r * 0.7 * dt;
+    if (s.m.position.y < w.y + 0.15) { s.m.position.y = w.y + 0.15; s.vy = Math.abs(s.vy) * 0.35; s.vx *= 0.7; }
+  }
+}

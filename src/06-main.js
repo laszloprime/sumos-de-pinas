@@ -107,8 +107,9 @@ function drawMatch(c) {
   if (!M.conf.length) for (let i = 0; i < 40; i++) M.conf.push({ x: Math.random() * W, y: Math.random() * -H, v: 1 + Math.random() * 2, s: 0.18 + Math.random() * 0.15, ph: Math.random() * 6 });
   for (const k of M.conf) { k.y += k.v; if (k.y > H + 40) k.y = -40; c.save(); c.translate(k.x + Math.sin(T * 0.05 + k.ph) * 20, k.y); c.rotate(Math.sin(T * 0.04 + k.ph)); pineapple(c, 0, 0, k.s, k.ph > 3); c.restore(); }
   w.x = W / 2 - 30; w.y = GROUND; w.facing = 1;
-  c.save(); c.translate(W / 2, 520); c.scale(1.3, 1.3); c.translate(-w.x, -GROUND); drawFighter(c, w); c.restore();
+  { const vs = (mode === 'arcade' && ARC.n >= 4) ? 1.6 : 1.3; c.save(); c.translate(W / 2, 520); c.scale(vs, vs); c.translate(-w.x, -GROUND); drawFighter(c, w); c.restore(); }
   const fin = mode !== 'arcade' || ARC.n >= 4;
+  drawVictoryFx(c, M, fin); drawFx(c);
   text(c, mode === 'arcade' ? (fin ? '¡CAMPEÓN!' : '¡GANASTE LA PELEA!') : '¡GANADOR!', W / 2, 52, 30, '#fff', 'center', '#3a1260', 7);
   fitText(c, w.ch.name, W / 2, 104, 800, 62, '#ffd23f', 'center', '#3a1260');
   text(c, fin ? 'se toma el último jugo de piña 🍍' : 'Siguiente rival: ' + ROSTER[ARC.opp[ARC.n + 1]].short, W / 2, 152, 24, '#fff', 'center', '#3a1260', 6);
@@ -143,8 +144,8 @@ function tickMenus() {
   if (scene === 'match') {
     M.winner.anim++; M.pt++; updateFx();
     if (mode === 'arcade' && M.winner.p === 1) { scene = 'continue'; CONT = { t: 600 }; return; }
-    if (mode === 'arcade' && ARC.n < 4 && M.pt === 1) M.winner.state = 'win';
-    if (M.pt > 30) { if (confirmKey() || (mode === 'arcade' && (edge[0].punch || (ARC.n < 4 && M.pt > 420)))) matchNext(); else if (edgeCodes.has('Escape')) { scene = mode === 'arcade' ? 'title' : 'chars'; sel.done = [false, false]; } }
+    tickVictory(M);
+    if (M.pt > 200) { if (confirmKey() || (mode === 'arcade' && (edge[0].punch || (ARC.n < 4 && M.pt > 420)))) matchNext(); else if (edgeCodes.has('Escape')) { scene = mode === 'arcade' ? 'title' : 'chars'; sel.done = [false, false]; } }
   }
 }
 function tick() {
@@ -174,3 +175,27 @@ window.__game = { get scene() { return scene; }, get M() { return M; }, sel, get
 window.addEventListener('error', e => { (window.__errors = window.__errors || []).push(String(e.message)); });
 requestAnimationFrame(frame);
 
+
+// ---------- Secuencia de victoria: toma el jugo, tira el vaso, se rompe, pose ----------
+const VIC = { drink: 110, smash: 132, pose: 150 };
+function tickVictory(M) {
+  const w = M.winner; if (!w) return;
+  const t = M.pt;
+  if (t < VIC.drink) w.state = 'drink';
+  else if (t < VIC.pose) w.state = 'win';
+  else w.state = 'vpose';
+  w.x = W / 2 - 30; w.y = GROUND;
+  if (t === VIC.drink) { M.glassThrow = { x: w.x + 40, y: GROUND - 170, vx: 5, vy: -6 }; }
+  if (M.glassThrow) { const g = M.glassThrow; g.x += g.vx; g.y += g.vy; g.vy += 0.7; g.rot = (g.rot || 0) + 0.3;
+    if (g.y >= GROUND - 6) { M.glassThrow = null; M.shatter = { x: g.x, y: GROUND - 4, t: 0 };
+      const big = mode === 'arcade' && ARC.n >= 4, n = big ? 26 : 16;
+      for (let i = 0; i < n; i++) FX.parts.push({ k: 'shard', x: g.x, y: GROUND - 8, vx: (Math.random() - 0.5) * (big ? 16 : 11), vy: -3 - Math.random() * (big ? 12 : 8), life: 70, max: 70, s: 4 + Math.random() * 7, rot: Math.random() * 6 });
+      for (let i = 0; i < (big ? 30 : 18); i++) FX.parts.push({ k: 'puff', x: g.x, y: GROUND - 6, vx: (Math.random() - 0.5) * 10, vy: -2 - Math.random() * 7, life: 36, max: 36, s: 5 + Math.random() * 6, col: i % 3 ? '#ffc21a' : '#ffe27a' });
+      FX.shake = big ? 14 : 8;
+    } }
+  if (M.shatter) M.shatter.t++;
+}
+function drawVictoryFx(c, M, fin) {
+  if (M.glassThrow) { const g = M.glassThrow; c.save(); c.translate(g.x, g.y); c.rotate(g.rot || 0); glass(c, 0, 20, 0.9, 0.15, false, T); c.restore(); }
+  if (M.shatter && M.shatter.t < 50) { const s = M.shatter; c.save(); c.globalAlpha = 1 - M.shatter.t / 50; c.fillStyle = 'rgba(255,255,255,0.7)'; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(s.x - 18 + i * 8, s.y); c.lineTo(s.x - 14 + i * 8, s.y - 8 - (i % 2) * 5); c.lineTo(s.x - 10 + i * 8, s.y); c.fill(); } c.restore(); }
+}

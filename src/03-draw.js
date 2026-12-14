@@ -40,6 +40,23 @@ function poseOf(f) {
     P.dy = Math.min(1, (f.koT || 0) * 0.1) * 16;
   } else if (st === 'win') {
     const b = Math.abs(Math.sin(t * 0.14)); P.hF = [40, -220]; P.hB = [-32, -220]; P.face = 'happy'; P.dy = -b * 14; P.fF = [32, -b * 10]; P.fB = [-32, -b * 10];
+  } else if (st === 'vpose') {
+    const id = f.ch.id, w = Math.sin(t * 0.18), b = Math.abs(Math.sin(t * 0.14));
+    P.face = 'happy';
+    if (id === 'carnicero') { const sw = Math.sin(t * 0.35); P.hF = [60 + sw * 40, -150 + sw * 40]; P.hB = [-40, -110]; P.lean = sw * 0.08; }
+    else if (id === 'roca') { P.hF = [62, -150]; P.hB = [-58, -150]; P.lean = -0.08; P.bellyS = 1.06 + 0.04 * b; P.dy = -b * 6; }
+    else if (id === 'panzaliento') { const sl = Math.abs(Math.sin(t * 0.4)); P.hF = [40 + sl * 20, -90]; P.hB = [-30 - sl * 20, -90]; P.bellyS = 1 + 0.12 * sl; P.jig = Math.sin(t * 0.9) * 5 * sl; }
+    else if (id === 'borrachon') { P.lean = Math.sin(t * 0.07) * 0.22; P.jig = Math.sin(t * 0.05) * 8; P.hF = [50, -190 + w * 15]; P.hB = [-40, -120]; P.face = 'happy'; }
+    else if (id === 'pataleante') { P.dy = -b * 22; P.hF = [30, -240]; P.hB = [-30, -120]; P.fF = [30, -b * 16]; P.fB = [-30, -b * 16]; P.face = 'shout'; P.jig = Math.sin(t * 1.2) * 3; }
+    else if (id === 'sudor') { const wp = Math.sin(t * 0.5); P.hF = [26 + wp * 14, -176 + wp * 6]; P.hB = [-44, -110]; }
+    else if (id === 'obesinator') { P.hF = [70, -130]; P.hB = [-60, -200]; P.lean = 0.05; P.dy = -b * 4; }
+    else if (id === 'bacon') { P.hF = [66, -120]; P.hB = [-30, -220]; P.dy = -b * 10; }
+    else if (id === 'toro') { P.hF = [80, -170 + w * 20]; P.hB = [-50, -110]; P.lean = -0.1; }
+    else if (id === 'budin') { P.sx = 1 + 0.06 * w; P.sy = 1 - 0.05 * w; P.hF = [44, -215]; P.hB = [-36, -215]; }
+    else if (id === 'mostazo') { P.hF = [50, -200]; P.hB = [-46, -200]; P.dy = -b * 16; }
+    else if (id === 'combo') { P.hF = [56, -170]; P.hB = [-50, -170]; P.lean = w * 0.12; P.dy = -b * 8; }
+    else if (id === 'matambre') { P.hF = [40, -150]; P.hB = [-36, -150]; P.face = 'shout'; P.bellyS = 1 + 0.05 * w; P.dy = -b * 6; }
+    else { P.hF = [40, -220]; P.hB = [-32, -220]; P.dy = -b * 14; }
   } else if (st === 'drink') {
     P.face = 'happy'; P.hF = [34, -162]; P.hB = [-40, -96]; P.lean = -0.1 + Math.sin(t * 0.06) * 0.03; P.drink = true; P.bellyS = 1.03;
   }

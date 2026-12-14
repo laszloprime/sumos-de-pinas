@@ -121,3 +121,7 @@
 #credits{position:static;display:inline-block;margin:1.4vh auto 0;left:auto;top:auto;font-size:clamp(14px,2.2vw,26px);padding:.3em .9em;border-radius:9px;white-space:nowrap;max-width:96vw}
 @media (max-height:480px){#credits{font-size:min(2.6vw,5vh,20px);margin-top:.8vh;padding:.22em .8em}}
 @media (orientation:portrait){#credits{font-size:4.2vw;margin-top:1.6vh}}
+/* táctil: HUD arriba (como la clásica) para no tapar joystick, BOF/PIS/ESP y MENÚ */
+body:has(#touch.on) #hud{bottom:auto;top:7.5vh;gap:3vw}
+body:has(#touch.on) #hud .hudcard, body:has(#touch.on) #hud > *{transform:scale(.8);transform-origin:top center}
+#tback.show{top:max(1vh,env(safe-area-inset-top));bottom:auto;left:auto;right:max(1vw,env(safe-area-inset-right));transform:none;padding:.35em .9em;font-size:min(3.2vh,15px)}

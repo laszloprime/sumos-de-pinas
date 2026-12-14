@@ -171,7 +171,7 @@ function spark(x, y, blocked, big) {
 function popText(x, y, s, col, size) { FX.parts.push({ k: 'text', x, y, vy: -0.8, life: 50, max: 50, s: size || 22, txt: s, col: col || '#fff' }); }
 function puff(x, y, col, n) { for (let i = 0; i < n; i++) FX.parts.push({ k: 'puff', x: x + (Math.random() - 0.5) * 20, y: y + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 1.5, life: 24, max: 24, s: 8 + Math.random() * 10, col }); }
 function updateFx() {
-  for (const p of FX.parts) { p.life--; if (p.vx) p.x += p.vx; if (p.vy) p.y += p.vy; if (p.k === 'dot') p.vy += 0.3; }
+  for (const p of FX.parts) { p.life--; if (p.vx) p.x += p.vx; if (p.vy) p.y += p.vy; if (p.k === 'dot' || p.k === 'shard') { p.vy += 0.35; if (p.k === 'shard' && p.y > GROUND - 2 && p.vy > 0) { p.y = GROUND - 2; p.vy *= -0.35; p.vx *= 0.7; } } }
   FX.parts = FX.parts.filter(p => p.life > 0); FX.shake *= 0.84; if (FX.shake < 0.3) FX.shake = 0;
 }
 function drawFx(c) {
@@ -181,6 +181,7 @@ function drawFx(c) {
     else if (p.k === 'dot') circ(c, p.x, p.y, p.s * a, p.col);
     else if (p.k === 'ring') { c.beginPath(); c.arc(p.x, p.y, p.s * (1.3 - a), 0, TAU); c.lineWidth = 5 * a; c.strokeStyle = p.col; c.stroke(); }
     else if (p.k === 'puff') circ(c, p.x, p.y, p.s * (1.4 - a * 0.4), p.col);
+    else if (p.k === 'shard') { c.save(); c.translate(p.x, p.y); c.rotate((p.rot || 0) + p.life * 0.2); c.globalAlpha = Math.min(1, a * 2); c.fillStyle = 'rgba(210,240,255,0.9)'; c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -p.s); c.lineTo(p.s * 0.8, p.s * 0.6); c.lineTo(-p.s * 0.7, p.s * 0.4); c.closePath(); c.fill(); c.stroke(); c.restore(); }
     else if (p.k === 'text') text(c, p.txt, p.x, p.y, p.s * (1 + (1 - a) * 0.2), p.col, 'center', '#2a0a2a', 5);
     c.restore();
   }

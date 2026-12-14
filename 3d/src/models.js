@@ -1,5 +1,5 @@
 // ===================== MODELOS 3D DE LOS SUMOS (procedurales, materiales PBR) =====================
-import * as THREE from '../lib/three.module.min.js?v=3d4';
+import * as THREE from '../lib/three.module.min.js?v=3d5';
 const V2 = THREE.Vector2;
 const H = 3.3; // altura del torso
 const tex = {};
@@ -365,6 +365,24 @@ export function poseSumo(m, P, dt) {
   else if (st === 'tumble') { spin = 0; roll = t * 9; aF = [-2.2, 0, -1.4]; aB = [-2.2, 0, 1.4]; lF = 0.8; lB = 0.8; }
   else if (st === 'land') { bodyY -= 0.45 * (1 - k); aF[2] = -0.9; aB[2] = 0.9; }
   else if (st === 'win') { const b = Math.abs(Math.sin(t * 4)); bodyY += b * 0.6; aF = [-2.9, 0, -0.5]; aB = [-2.9, 0, 0.5]; }
+  else if (st === 'throwglass') { const e = Math.min(1, (P.vt || 0)); aF = [-1.2 - 0.6 * Math.sin(t * 3), 0, -0.2]; lean = 0.25; }
+  else if (st === 'vpose') {
+    const id = m.id, b = Math.abs(Math.sin(t * 4)), w = Math.sin(t * 5);
+    if (id === 'carnicero') { const sw = Math.sin(t * 9); aF = [-1.3 + sw * 0.9, 0, -0.3 - sw * 0.5]; aB = [0, 0, 0.5]; lean = sw * 0.08; }
+    else if (id === 'roca') { aF = [-0.6, 0, -1.9]; aB = [-0.6, 0, 1.9]; lean = -0.12; bodyY += b * 0.15; }
+    else if (id === 'panzaliento') { const sl = Math.abs(Math.sin(t * 10)); aF = [-0.9, 0, -0.1 - sl * 0.3]; aB = [-0.9, 0, 0.1 + sl * 0.3]; m.inner.scale.z *= 1 + 0.08 * sl; }
+    else if (id === 'borrachon') { roll += Math.sin(t * 2.2) * 0.25; lean += Math.sin(t * 1.6) * 0.12; aF = [-1.8, 0, -0.6]; aB = [-0.4, 0, 0.9]; }
+    else if (id === 'pataleante') { bodyY += b * 0.7; aF = [-3.0, 0, -0.3]; aB = [-0.6, 0, 0.8]; roll += Math.sin(t * 14) * 0.06; if (m.prop) m.prop.rotation.y = 0; }
+    else if (id === 'sudor') { const wp = Math.sin(t * 12); aF = [-2.5, 0, 0.5 + wp * 0.35]; aB = [-0.3, 0, 0.6]; if (m.mouse) { m.mouse.position.y += Math.abs(Math.sin(t * 10)) * 0.5; m.mouse.rotation.z = Math.sin(t * 10) * 0.3; } }
+    else if (id === 'obesinator') { aF = [-1.55, 0, -0.05]; aB = [-2.9, 0, 0.5]; lean = 0.05; bodyY += b * 0.1; }
+    else if (id === 'bacon') { aF = [-1.5, 0, -0.2]; aB = [-2.9, 0, 0.4]; bodyY += b * 0.3; }
+    else if (id === 'toro') { aF = [-2.2, 0, -1.2 + w * 0.5]; aB = [-1.0, 0, 0.6]; lean = -0.1; }
+    else if (id === 'budin') { aF = [-2.8, 0, -0.5]; aB = [-2.8, 0, 0.5]; m.inner.scale.x *= 1 + 0.05 * w; }
+    else if (id === 'mostazo') { aF = [-2.6, 0, -0.4]; aB = [-2.6, 0, 0.4]; bodyY += b * 0.5; }
+    else if (id === 'combo') { roll += w * 0.12; aF = [-2.0, 0, -0.8]; aB = [-2.0, 0, 0.8]; bodyY += b * 0.3; }
+    else if (id === 'matambre') { aF = [-2.2, 0, 0.2]; aB = [-2.2, 0, -0.2]; bodyY += b * 0.2; }
+    else { bodyY += b * 0.6; aF = [-2.9, 0, -0.5]; aB = [-2.9, 0, 0.5]; }
+  }
   else if (st === 'drink') { aF = [-2.3, 0, 0.35]; lean = -0.25 + Math.sin(t * 2) * 0.04; aB[2] = 0.7; }
   if (C.roller && (st === 'rollfwd' || st === 'rollspin' || st === 'cannon' || st === 'rollend')) {
     const dir = P.rolldir || 1;

@@ -409,6 +409,23 @@ function poseOf(f) {
     P.dy = Math.min(1, (f.koT || 0) * 0.1) * 16;
   } else if (st === 'win') {
     const b = Math.abs(Math.sin(t * 0.14)); P.hF = [40, -220]; P.hB = [-32, -220]; P.face = 'happy'; P.dy = -b * 14; P.fF = [32, -b * 10]; P.fB = [-32, -b * 10];
+  } else if (st === 'vpose') {
+    const id = f.ch.id, w = Math.sin(t * 0.18), b = Math.abs(Math.sin(t * 0.14));
+    P.face = 'happy';
+    if (id === 'carnicero') { const sw = Math.sin(t * 0.35); P.hF = [60 + sw * 40, -150 + sw * 40]; P.hB = [-40, -110]; P.lean = sw * 0.08; }
+    else if (id === 'roca') { P.hF = [62, -150]; P.hB = [-58, -150]; P.lean = -0.08; P.bellyS = 1.06 + 0.04 * b; P.dy = -b * 6; }
+    else if (id === 'panzaliento') { const sl = Math.abs(Math.sin(t * 0.4)); P.hF = [40 + sl * 20, -90]; P.hB = [-30 - sl * 20, -90]; P.bellyS = 1 + 0.12 * sl; P.jig = Math.sin(t * 0.9) * 5 * sl; }
+    else if (id === 'borrachon') { P.lean = Math.sin(t * 0.07) * 0.22; P.jig = Math.sin(t * 0.05) * 8; P.hF = [50, -190 + w * 15]; P.hB = [-40, -120]; P.face = 'happy'; }
+    else if (id === 'pataleante') { P.dy = -b * 22; P.hF = [30, -240]; P.hB = [-30, -120]; P.fF = [30, -b * 16]; P.fB = [-30, -b * 16]; P.face = 'shout'; P.jig = Math.sin(t * 1.2) * 3; }
+    else if (id === 'sudor') { const wp = Math.sin(t * 0.5); P.hF = [26 + wp * 14, -176 + wp * 6]; P.hB = [-44, -110]; }
+    else if (id === 'obesinator') { P.hF = [70, -130]; P.hB = [-60, -200]; P.lean = 0.05; P.dy = -b * 4; }
+    else if (id === 'bacon') { P.hF = [66, -120]; P.hB = [-30, -220]; P.dy = -b * 10; }
+    else if (id === 'toro') { P.hF = [80, -170 + w * 20]; P.hB = [-50, -110]; P.lean = -0.1; }
+    else if (id === 'budin') { P.sx = 1 + 0.06 * w; P.sy = 1 - 0.05 * w; P.hF = [44, -215]; P.hB = [-36, -215]; }
+    else if (id === 'mostazo') { P.hF = [50, -200]; P.hB = [-46, -200]; P.dy = -b * 16; }
+    else if (id === 'combo') { P.hF = [56, -170]; P.hB = [-50, -170]; P.lean = w * 0.12; P.dy = -b * 8; }
+    else if (id === 'matambre') { P.hF = [40, -150]; P.hB = [-36, -150]; P.face = 'shout'; P.bellyS = 1 + 0.05 * w; P.dy = -b * 6; }
+    else { P.hF = [40, -220]; P.hB = [-32, -220]; P.dy = -b * 14; }
   } else if (st === 'drink') {
     P.face = 'happy'; P.hF = [34, -162]; P.hB = [-40, -96]; P.lean = -0.1 + Math.sin(t * 0.06) * 0.03; P.drink = true; P.bellyS = 1.03;
   }
@@ -834,7 +851,7 @@ function spark(x, y, blocked, big) {
 function popText(x, y, s, col, size) { FX.parts.push({ k: 'text', x, y, vy: -0.8, life: 50, max: 50, s: size || 22, txt: s, col: col || '#fff' }); }
 function puff(x, y, col, n) { for (let i = 0; i < n; i++) FX.parts.push({ k: 'puff', x: x + (Math.random() - 0.5) * 20, y: y + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 1.5, life: 24, max: 24, s: 8 + Math.random() * 10, col }); }
 function updateFx() {
-  for (const p of FX.parts) { p.life--; if (p.vx) p.x += p.vx; if (p.vy) p.y += p.vy; if (p.k === 'dot') p.vy += 0.3; }
+  for (const p of FX.parts) { p.life--; if (p.vx) p.x += p.vx; if (p.vy) p.y += p.vy; if (p.k === 'dot' || p.k === 'shard') { p.vy += 0.35; if (p.k === 'shard' && p.y > GROUND - 2 && p.vy > 0) { p.y = GROUND - 2; p.vy *= -0.35; p.vx *= 0.7; } } }
   FX.parts = FX.parts.filter(p => p.life > 0); FX.shake *= 0.84; if (FX.shake < 0.3) FX.shake = 0;
 }
 function drawFx(c) {
@@ -844,6 +861,7 @@ function drawFx(c) {
     else if (p.k === 'dot') circ(c, p.x, p.y, p.s * a, p.col);
     else if (p.k === 'ring') { c.beginPath(); c.arc(p.x, p.y, p.s * (1.3 - a), 0, TAU); c.lineWidth = 5 * a; c.strokeStyle = p.col; c.stroke(); }
     else if (p.k === 'puff') circ(c, p.x, p.y, p.s * (1.4 - a * 0.4), p.col);
+    else if (p.k === 'shard') { c.save(); c.translate(p.x, p.y); c.rotate((p.rot || 0) + p.life * 0.2); c.globalAlpha = Math.min(1, a * 2); c.fillStyle = 'rgba(210,240,255,0.9)'; c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -p.s); c.lineTo(p.s * 0.8, p.s * 0.6); c.lineTo(-p.s * 0.7, p.s * 0.4); c.closePath(); c.fill(); c.stroke(); c.restore(); }
     else if (p.k === 'text') text(c, p.txt, p.x, p.y, p.s * (1 + (1 - a) * 0.2), p.col, 'center', '#2a0a2a', 5);
     c.restore();
   }
@@ -934,7 +952,7 @@ function tapMenu(px, py) {
     for (let p = 0; p < 2; p++) { const cx = p ? W - 125 : 125; if (sel.done[p] && gx > cx - 112 && gx < cx + 112 && gy > 92 && gy < 420) sel.done[p] = false; }
   } else if (scene === 'stages') {
     STAGES.forEach((s, i) => { const x = 40 + i * 305; if (gx >= x && gx < x + 290 && gy >= 110 && gy < 310) { if (stageIdx === i) startMatch(); else stageIdx = i; } });
-  } else if (scene === 'match' && M.pt > 30) matchNext();
+  } else if (scene === 'match' && M.pt > 200) matchNext();
 }
 function inCircle(px, py, x, y, r) { return (px - x) * (px - x) + (py - y) * (py - y) <= r * r; }
 cv.style.touchAction = 'none';
@@ -1253,8 +1271,9 @@ function drawMatch(c) {
   if (!M.conf.length) for (let i = 0; i < 40; i++) M.conf.push({ x: Math.random() * W, y: Math.random() * -H, v: 1 + Math.random() * 2, s: 0.18 + Math.random() * 0.15, ph: Math.random() * 6 });
   for (const k of M.conf) { k.y += k.v; if (k.y > H + 40) k.y = -40; c.save(); c.translate(k.x + Math.sin(T * 0.05 + k.ph) * 20, k.y); c.rotate(Math.sin(T * 0.04 + k.ph)); pineapple(c, 0, 0, k.s, k.ph > 3); c.restore(); }
   w.x = W / 2 - 30; w.y = GROUND; w.facing = 1;
-  c.save(); c.translate(W / 2, 520); c.scale(1.3, 1.3); c.translate(-w.x, -GROUND); drawFighter(c, w); c.restore();
+  { const vs = (mode === 'arcade' && ARC.n >= 4) ? 1.6 : 1.3; c.save(); c.translate(W / 2, 520); c.scale(vs, vs); c.translate(-w.x, -GROUND); drawFighter(c, w); c.restore(); }
   const fin = mode !== 'arcade' || ARC.n >= 4;
+  drawVictoryFx(c, M, fin); drawFx(c);
   text(c, mode === 'arcade' ? (fin ? '¡CAMPEÓN!' : '¡GANASTE LA PELEA!') : '¡GANADOR!', W / 2, 52, 30, '#fff', 'center', '#3a1260', 7);
   fitText(c, w.ch.name, W / 2, 104, 800, 62, '#ffd23f', 'center', '#3a1260');
   text(c, fin ? 'se toma el último jugo de piña 🍍' : 'Siguiente rival: ' + ROSTER[ARC.opp[ARC.n + 1]].short, W / 2, 152, 24, '#fff', 'center', '#3a1260', 6);
@@ -1289,8 +1308,8 @@ function tickMenus() {
   if (scene === 'match') {
     M.winner.anim++; M.pt++; updateFx();
     if (mode === 'arcade' && M.winner.p === 1) { scene = 'continue'; CONT = { t: 600 }; return; }
-    if (mode === 'arcade' && ARC.n < 4 && M.pt === 1) M.winner.state = 'win';
-    if (M.pt > 30) { if (confirmKey() || (mode === 'arcade' && (edge[0].punch || (ARC.n < 4 && M.pt > 420)))) matchNext(); else if (edgeCodes.has('Escape')) { scene = mode === 'arcade' ? 'title' : 'chars'; sel.done = [false, false]; } }
+    tickVictory(M);
+    if (M.pt > 200) { if (confirmKey() || (mode === 'arcade' && (edge[0].punch || (ARC.n < 4 && M.pt > 420)))) matchNext(); else if (edgeCodes.has('Escape')) { scene = mode === 'arcade' ? 'title' : 'chars'; sel.done = [false, false]; } }
   }
 }
 function tick() {
@@ -1320,3 +1339,27 @@ window.__game = { get scene() { return scene; }, get M() { return M; }, sel, get
 window.addEventListener('error', e => { (window.__errors = window.__errors || []).push(String(e.message)); });
 requestAnimationFrame(frame);
 
+
+// ---------- Secuencia de victoria: toma el jugo, tira el vaso, se rompe, pose ----------
+const VIC = { drink: 110, smash: 132, pose: 150 };
+function tickVictory(M) {
+  const w = M.winner; if (!w) return;
+  const t = M.pt;
+  if (t < VIC.drink) w.state = 'drink';
+  else if (t < VIC.pose) w.state = 'win';
+  else w.state = 'vpose';
+  w.x = W / 2 - 30; w.y = GROUND;
+  if (t === VIC.drink) { M.glassThrow = { x: w.x + 40, y: GROUND - 170, vx: 5, vy: -6 }; }
+  if (M.glassThrow) { const g = M.glassThrow; g.x += g.vx; g.y += g.vy; g.vy += 0.7; g.rot = (g.rot || 0) + 0.3;
+    if (g.y >= GROUND - 6) { M.glassThrow = null; M.shatter = { x: g.x, y: GROUND - 4, t: 0 };
+      const big = mode === 'arcade' && ARC.n >= 4, n = big ? 26 : 16;
+      for (let i = 0; i < n; i++) FX.parts.push({ k: 'shard', x: g.x, y: GROUND - 8, vx: (Math.random() - 0.5) * (big ? 16 : 11), vy: -3 - Math.random() * (big ? 12 : 8), life: 70, max: 70, s: 4 + Math.random() * 7, rot: Math.random() * 6 });
+      for (let i = 0; i < (big ? 30 : 18); i++) FX.parts.push({ k: 'puff', x: g.x, y: GROUND - 6, vx: (Math.random() - 0.5) * 10, vy: -2 - Math.random() * 7, life: 36, max: 36, s: 5 + Math.random() * 6, col: i % 3 ? '#ffc21a' : '#ffe27a' });
+      FX.shake = big ? 14 : 8;
+    } }
+  if (M.shatter) M.shatter.t++;
+}
+function drawVictoryFx(c, M, fin) {
+  if (M.glassThrow) { const g = M.glassThrow; c.save(); c.translate(g.x, g.y); c.rotate(g.rot || 0); glass(c, 0, 20, 0.9, 0.15, false, T); c.restore(); }
+  if (M.shatter && M.shatter.t < 50) { const s = M.shatter; c.save(); c.globalAlpha = 1 - M.shatter.t / 50; c.fillStyle = 'rgba(255,255,255,0.7)'; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(s.x - 18 + i * 8, s.y); c.lineTo(s.x - 14 + i * 8, s.y - 8 - (i % 2) * 5); c.lineTo(s.x - 10 + i * 8, s.y); c.fill(); } c.restore(); }
+}

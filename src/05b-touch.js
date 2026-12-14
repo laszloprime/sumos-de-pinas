@@ -43,7 +43,7 @@ function tapMenu(px, py) {
     for (let p = 0; p < 2; p++) { const cx = p ? W - 125 : 125; if (sel.done[p] && gx > cx - 112 && gx < cx + 112 && gy > 92 && gy < 420) sel.done[p] = false; }
   } else if (scene === 'stages') {
     STAGES.forEach((s, i) => { const x = 40 + i * 305; if (gx >= x && gx < x + 290 && gy >= 110 && gy < 310) { if (stageIdx === i) startMatch(); else stageIdx = i; } });
-  } else if (scene === 'match' && M.pt > 30) matchNext();
+  } else if (scene === 'match' && M.pt > 200) matchNext();
 }
 function inCircle(px, py, x, y, r) { return (px - x) * (px - x) + (py - y) * (py - y) <= r * r; }
 cv.style.touchAction = 'none';
