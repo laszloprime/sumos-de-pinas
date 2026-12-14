@@ -1,0 +1,195 @@
+// ===================== 05 · LÓGICA DE COMBATE =====================
+const MOVES = {
+  punch: { startup: 4, active: 4, recovery: 9, dmg: 6, reach: 80, y0: -178, y1: -118, kb: 5, stun: 15, hs: 3, shake: 3, label: 'bofetada' },
+  kick:  { startup: 8, active: 5, recovery: 15, dmg: 10, reach: 96, y0: -70, y1: 0, kb: 9, stun: 19, hs: 5, shake: 5, label: 'pisotón' }
+};
+const NOINPUT = {};
+let T = 0;                       // reloj global (ticks)
+let scene = 'title';             // title | chars | stages | fight | match
+const sel = { cur: [0, 1], done: [false, false], timer: 0 };
+let stageIdx = 0, M = null;
+const FX = { parts: [], shake: 0 };
+
+function makeFighter(p, ch, x, facing, tint) {
+  return { p, ch, x, y: GROUND, vx: 0, vy: 0, kx: 0, facing, hp: ch.hpMax || 100, shown: ch.hpMax || 100, state: 'idle', move: null, mf: 0, hitDone: false, landT: -1,
+    stun: 0, cool: 0, crouch: false, blocking: false, anim: Math.random() * 100 | 0, wins: 0, flash: 0, koT: 0, combo: 0, tint: !!tint };
+}
+const isAir = f => f.y < GROUND - 0.5;
+
+function startMove(f, which) {
+  let m;
+  if (which === 'special') { m = Object.assign({ id: 'special' }, f.ch.special); f.cool = COOL; popText(f.x, f.y - 235, f.ch.shout, '#fff'); }
+  else m = Object.assign({ id: which, kind: 'normal' }, MOVES[which]);
+  f.state = 'attack'; f.move = m; f.mf = 0; f.hitDone = false; f.landT = -1; f.crouch = false; f.blocking = false;
+  if (m.kind !== 'leap' && !isAir(f)) f.vx = 0;
+}
+const endMove = f => { f.state = 'idle'; f.move = null; };
+
+function stepFighter(f, o, canAct) {
+  const [I, E] = !canAct ? [NOINPUT, NOINPUT] : f.cpu != null ? cpuThink(f, o) : [readInput(f.p), edge[f.p]];
+  f.anim++; if (f.cool > 0) f.cool--; if (f.flash > 0) f.flash--;
+  const air = isAir(f);
+  if (f.state === 'idle') {
+    f.combo = 0;
+    if (!air) f.facing = o.x >= f.x ? 1 : -1;
+    const dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
+    f.crouch = false; f.blocking = false;
+    if (!air) {
+      if (I.down) { f.crouch = true; f.vx = 0; }
+      else { f.vx = dir * SPEED; if (I.up) { f.vy = -JUMP; f.vx = dir * SPEED * 1.15; } }
+      f.blocking = !!I.down || (dir !== 0 && dir !== f.facing);
+    }
+    if (E.punch) startMove(f, 'punch'); else if (E.kick) startMove(f, 'kick'); else if (E.special && f.cool <= 0 && !air) startMove(f, 'special');
+  } else if (f.state === 'attack') stepAttack(f);
+  else if (f.state === 'hit' || f.state === 'block') {
+    f.vx = 0; f.stun--;
+    if (f.state === 'block') f.blocking = true;
+    if (f.stun <= 0 && !air) { f.state = 'idle'; f.blocking = false; }
+  } else if (f.state === 'ko') { f.koT++; f.vx = 0; }
+  else if (f.state === 'win' || f.state === 'drink') f.vx = 0;
+  // física
+  f.x += f.vx + f.kx; f.kx *= air ? 0.97 : 0.85; if (Math.abs(f.kx) < 0.1) f.kx = 0;
+  f.x = clamp(f.x, WALL_L, WALL_R);
+  f.y += f.vy; if (f.y < GROUND || f.vy < 0) f.vy += GRAV;
+  if (f.y >= GROUND) { f.y = GROUND; if (f.vy > 0) f.vy = 0; }
+}
+function stepAttack(f) {
+  const m = f.move; f.mf++; const air = isAir(f);
+  if (m.kind === 'normal') { if (!air) f.vx = 0; if (f.mf >= m.startup + m.active + m.recovery) endMove(f); }
+  else if (m.kind === 'dash') {
+    if (f.mf <= m.startup) f.vx = 0;
+    else if (f.mf <= m.startup + m.active) { f.vx = f.facing * m.speed; if (T % 2 === 0) puff(f.x - f.facing * 40, f.y - (m.slide ? 10 : 30), m.fx, 1); }
+    else f.vx *= 0.7;
+    if (f.mf >= m.startup + m.active + m.recovery) endMove(f);
+  } else if (m.kind === 'leap') {
+    if (f.mf === m.startup) { f.vy = -m.vy; f.vx = f.facing * m.vx; }
+    if (f.mf > m.startup + 2 && f.y >= GROUND && f.vy >= 0 && f.landT < 0) { f.landT = 0; f.vx = 0; FX.shake = Math.max(FX.shake, m.slam ? 10 : 5); puff(f.x, f.y - 4, m.fx, 8); }
+    if (f.landT >= 0) { f.landT++; if (f.landT >= m.recovery) endMove(f); }
+    else if (f.mf > m.startup && T % 2 === 0) puff(f.x, f.y - 60, m.fx, 1);
+  } else if (m.kind === 'proj') {
+    f.vx = 0; if (f.mf === m.startup) spawnProj(f, m);
+    if (f.mf >= m.startup + m.recovery) endMove(f);
+  }
+}
+function hitboxOf(f) {
+  if (f.state !== 'attack' || f.hitDone) return null;
+  const m = f.move, d = f.facing; let x0, x1, y0, y1;
+  if (m.kind === 'normal') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x + d * 20; x1 = f.x + d * (20 + m.reach); y0 = f.y + m.y0; y1 = f.y + m.y1; }
+  else if (m.kind === 'dash') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x + d * 10; x1 = f.x + d * 100; y0 = f.y - 150; y1 = f.y - 15; }
+  else if (m.kind === 'leap') {
+    if (f.landT >= 0) { if (!m.slam || f.landT > 4) return null; x0 = f.x - 150; x1 = f.x + 150; y0 = f.y - 45; y1 = f.y; }
+    else { if (f.mf <= m.startup + 2 || f.vy < -4) return null; x0 = f.x + d * 25 - 55; x1 = x0 + 110; y0 = f.y - 170; y1 = f.y + 10; }
+  } else return null;
+  return { x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0, y1, dmg: m.dmg, kb: m.kb, stun: m.stun, hs: m.hs || 5, shake: m.shake || 5, big: m.id === 'special' };
+}
+function hurtOf(f) { return { x0: f.x - 38, x1: f.x + 38, y0: f.y - (f.crouch ? 112 : 178), y1: f.y }; }
+const overlap = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+
+function applyHit(att, def, hb, dir) {
+  if (def.state === 'ko') return;
+  const blocked = !isAir(def) && (def.state === 'block' || (def.state === 'idle' && def.blocking)) && def.facing === -dir;
+  let dmg = hb.dmg * Math.max(0.4, 1 - 0.2 * def.combo);
+  def.combo++; dmg *= (def.armor || 1) * (att.ch.power || 1);
+  const hy = def.y - (def.crouch ? 60 : 120);
+  if (blocked) {
+    dmg = Math.max(1, Math.round(dmg * 0.2)); def.hp -= dmg; def.state = 'block'; def.stun = Math.round(hb.stun * 0.6); def.kx = dir * hb.kb * 0.9; def.move = null;
+    M.hitstop = 3; FX.shake = Math.max(FX.shake, 2); spark(def.x - dir * 30, hy, true, hb.big);
+  } else {
+    dmg = Math.round(dmg); def.hp -= dmg; def.state = 'hit'; def.stun = hb.stun; def.kx = dir * hb.kb; def.move = null; def.crouch = false; def.flash = 8;
+    if (hb.big) def.vy = -7;
+    M.hitstop = hb.hs; FX.shake = Math.max(FX.shake, hb.shake); spark(def.x - dir * 30, hy, false, hb.big);
+    if ((dir > 0 && def.x > WALL_R - 80) || (dir < 0 && def.x < WALL_L + 80)) att.kx = -dir * hb.kb * 0.7; // empuje en la esquina
+  }
+  if (att.state === 'attack' && att.move && att.move.kind === 'dash') att.mf = Math.max(att.mf, att.move.startup + att.move.active);
+  if (def.hp <= 0) { def.hp = 0; def.state = 'ko'; def.koT = 0; def.vy = -9; def.kx = dir * 9; def.blocking = false; M.hitstop = Math.max(M.hitstop, 10); FX.shake = 14; }
+}
+function resolveHits() {
+  if (M.phase !== 'fight') return;
+  const [a, b] = M.f;
+  const hits = [];
+  for (const [x, y] of [[a, b], [b, a]]) { const hb = hitboxOf(x); if (hb && overlap(hb, hurtOf(y))) hits.push([x, y, hb]); }
+  for (const [x, y, hb] of hits) { x.hitDone = true; applyHit(x, y, hb, Math.sign(y.x - x.x) || x.facing); }
+  for (const p of M.proj) {
+    const tgt = M.f[1 - p.owner]; if (p.dead) continue;
+    if (tgt.state !== 'ko' && overlap({ x0: p.x - 22, x1: p.x + 22, y0: p.y - 22, y1: p.y + 22 }, hurtOf(tgt))) { p.dead = true; applyHit(M.f[p.owner], tgt, { dmg: p.dmg, kb: p.kb, stun: p.stun, hs: p.hs, shake: p.shake, big: false }, Math.sign(p.vx)); spark(p.x, p.y, false, false); }
+  }
+  M.proj = M.proj.filter(p => !p.dead);
+}
+function spawnProj(f, m) { M.proj.push({ owner: f.p, x: f.x + f.facing * 60, y: f.y - 115, vx: f.facing * m.speed, rot: 0, dmg: m.dmg, kb: m.kb, stun: m.stun, hs: m.hs, shake: m.shake, life: 150 }); }
+function stepProj() { for (const p of M.proj) { p.x += p.vx; p.rot += 0.3 * Math.sign(p.vx); p.life--; if (p.life <= 0 || p.x < -40 || p.x > W + 40) p.dead = true; } M.proj = M.proj.filter(p => !p.dead); }
+function pushApart(a, b) {
+  if (Math.abs(a.y - b.y) >= 110) return;
+  const dx = b.x - a.x, min = 84; if (Math.abs(dx) >= min) return;
+  const s = dx === 0 ? (a.facing || 1) : Math.sign(dx), push = min - Math.abs(dx);
+  a.x -= s * push / 2; b.x += s * push / 2;
+  const ca = clamp(a.x, WALL_L, WALL_R), cb = clamp(b.x, WALL_L, WALL_R);
+  if (ca !== a.x) { b.x += (a.x - ca) * -1; } if (cb !== b.x) { a.x += (b.x - cb) * -1; }
+  a.x = clamp(a.x, WALL_L, WALL_R); b.x = clamp(b.x, WALL_L, WALL_R);
+}
+
+// ---------- Efectos ----------
+const HIT_WORDS = ['¡PIÑA!', '¡PAF!', '¡ZAS!', '¡TOMA!', '¡PLAF!'];
+function spark(x, y, blocked, big) {
+  FX.parts.push({ k: 'star', x, y, life: 14, max: 14, s: big ? 54 : 36, col: blocked ? '#9fd8ff' : '#fff27a' });
+  for (let i = 0; i < (big ? 14 : 8); i++) { const a = Math.random() * TAU, v = 3 + Math.random() * 6; FX.parts.push({ k: 'dot', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, life: 20, max: 20, s: 3 + Math.random() * 3, col: blocked ? '#bfe6ff' : (Math.random() < 0.5 ? '#ffd23f' : '#ff7a1a') }); }
+  if (blocked) FX.parts.push({ k: 'ring', x, y, life: 14, max: 14, s: 40, col: '#bfe6ff' });
+  else popText(x, y - 40, HIT_WORDS[Math.random() * HIT_WORDS.length | 0], '#ffe14a', big ? 34 : 24);
+}
+function popText(x, y, s, col, size) { FX.parts.push({ k: 'text', x, y, vy: -0.8, life: 50, max: 50, s: size || 22, txt: s, col: col || '#fff' }); }
+function puff(x, y, col, n) { for (let i = 0; i < n; i++) FX.parts.push({ k: 'puff', x: x + (Math.random() - 0.5) * 20, y: y + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 1.5, life: 24, max: 24, s: 8 + Math.random() * 10, col }); }
+function updateFx() {
+  for (const p of FX.parts) { p.life--; if (p.vx) p.x += p.vx; if (p.vy) p.y += p.vy; if (p.k === 'dot') p.vy += 0.3; }
+  FX.parts = FX.parts.filter(p => p.life > 0); FX.shake *= 0.84; if (FX.shake < 0.3) FX.shake = 0;
+}
+function drawFx(c) {
+  for (const p of FX.parts) {
+    const a = p.life / p.max; c.save(); c.globalAlpha = Math.min(1, a * 1.5);
+    if (p.k === 'star') { star(c, p.x, p.y, p.s * (1.2 - a * 0.4), p.s * 0.4 * (1.2 - a * 0.4), 8, p.col, '#fff', a * 3); }
+    else if (p.k === 'dot') circ(c, p.x, p.y, p.s * a, p.col);
+    else if (p.k === 'ring') { c.beginPath(); c.arc(p.x, p.y, p.s * (1.3 - a), 0, TAU); c.lineWidth = 5 * a; c.strokeStyle = p.col; c.stroke(); }
+    else if (p.k === 'puff') circ(c, p.x, p.y, p.s * (1.4 - a * 0.4), p.col);
+    else if (p.k === 'text') text(c, p.txt, p.x, p.y, p.s * (1 + (1 - a) * 0.2), p.col, 'center', '#2a0a2a', 5);
+    c.restore();
+  }
+}
+
+// ---------- Partida / rondas ----------
+function startMatch() {
+  const [c0, c1] = sel.cur;
+  M = { f: [makeFighter(0, ROSTER[c0], 300, 1, false), makeFighter(1, ROSTER[c1], 660, -1, c0 === c1)], round: 1, phase: 'intro', pt: 0, timer: ROUND_TIME, tc: 0, proj: [], hitstop: 0, roundWinner: null, reason: '', winner: null };
+  FX.parts = []; scene = 'fight'; startRound(true);
+}
+function startRound(first) {
+  const [a, b] = M.f;
+  for (const [f, x, d] of [[a, 300, 1], [b, 660, -1]]) { Object.assign(f, { x, y: GROUND, vx: 0, vy: 0, kx: 0, facing: d, hp: f.ch.hpMax || 100, shown: f.ch.hpMax || 100, state: 'idle', move: null, mf: 0, stun: 0, cool: 0, crouch: false, blocking: false, flash: 0, koT: 0, combo: 0, hitDone: false, landT: -1 }); }
+  M.phase = 'intro'; M.pt = 0; M.timer = ROUND_TIME; M.tc = 0; M.proj = []; M.hitstop = 0; M.roundWinner = null; FX.parts = [];
+}
+function endRound(reason) {
+  const [a, b] = M.f; M.phase = 'ko'; M.pt = 0; M.reason = reason;
+  let w = null;
+  if (reason === 'ko') { if (a.hp > 0) w = a; else if (b.hp > 0) w = b; } else { const pa = a.hp / (a.ch.hpMax || 100), pb = b.hp / (b.ch.hpMax || 100); if (pa > pb) w = a; else if (pb > pa) w = b; }
+  M.roundWinner = w; if (w) w.wins++;
+}
+function tickMatch() {
+  const [a, b] = M.f;
+  if (M.hitstop > 0) { M.hitstop--; updateFx(); return; }
+  const slow = M.phase === 'ko' && M.pt < 70 && (M.pt & 1);
+  M.pt++;
+  if (!slow) {
+    const canAct = M.phase === 'fight';
+    stepFighter(a, b, canAct); stepFighter(b, a, canAct); pushApart(a, b); resolveHits(); stepProj();
+  }
+  updateFx();
+  for (const f of M.f) f.shown += (f.hp - f.shown) * 0.08;
+  if (M.phase === 'intro') { if (M.pt >= 150) { M.phase = 'fight'; M.pt = 0; } }
+  else if (M.phase === 'fight') {
+    if (a.hp <= 0 || b.hp <= 0) endRound('ko');
+    else if (++M.tc >= 60) { M.tc = 0; if (--M.timer <= 0) endRound('time'); }
+  } else if (M.phase === 'ko') {
+    if (M.pt === 60 && M.roundWinner && M.roundWinner.state !== 'ko') M.roundWinner.state = 'win';
+    if (M.pt >= 200) {
+      if (M.roundWinner && M.roundWinner.wins >= ROUNDS_TO_WIN) { M.winner = M.roundWinner; scene = 'match'; M.winner.state = 'drink'; M.winner.anim = 0; M.pt = 0; M.conf = []; }
+      else { M.round++; startRound(false); }
+    }
+  }
+}

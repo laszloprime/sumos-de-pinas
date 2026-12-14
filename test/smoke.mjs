@@ -1,0 +1,12 @@
+import { chromium } from 'playwright-core';
+const OUT = '/workspace/gordos-battle-classic-shots/';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const errs = [];
+pg.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()); });
+pg.on('pageerror', e => errs.push('pageerror: ' + e.message));
+await pg.goto('file:///workspace/gordos-battle-classic/index.html');
+await pg.waitForTimeout(1000);
+await pg.screenshot({ path: OUT + '01-titulo.png' });
+console.log(JSON.stringify(errs));
+await b.close();
