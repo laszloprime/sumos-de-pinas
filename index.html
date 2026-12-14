@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html,body{margin:0;height:100%;background:#0b0610;overflow:hidden}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-canvas{display:block;box-shadow:0 0 40px #000}</style></head>
+canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated}</style></head>
 <body><div id="wrap"><canvas id="c"></canvas></div>
 <script>
 // ===================== 01 · NÚCLEO / UTILIDADES / ENTRADA =====================
@@ -16,17 +16,17 @@ const WALL_L = 70, WALL_R = 890;
 const ROUNDS_TO_WIN = 2, ROUND_TIME = 99;
 const SPEED = 3.6, JUMP = 15.5, GRAV = 0.8, COOL = 90;
 const TAU = Math.PI * 2;
+const LW = 480, LH = 270;      // resolución interna (16:9, mitad de 960x540) -> pixel art
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-let viewScale = 1;
-const FONT = "'Trebuchet MS','Segoe UI',Impact,Arial,sans-serif";
-
+const lo = document.createElement('canvas'); lo.width = LW; lo.height = LH;
+const lctx = lo.getContext('2d', { willReadFrequently: true });
+const pres = { x: 0, y: 0, k: 1 };
 function resize() {
-  const s = Math.min(innerWidth / W, innerHeight / H);
-  const cw = Math.max(1, Math.floor(W * s)), ch = Math.max(1, Math.floor(H * s));
   const dpr = window.devicePixelRatio || 1;
-  cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
-  cv.width = Math.floor(cw * dpr); cv.height = Math.floor(ch * dpr);
-  viewScale = cv.width / W;
+  cv.width = Math.max(1, Math.floor(innerWidth * dpr)); cv.height = Math.max(1, Math.floor(innerHeight * dpr));
+  let k = Math.min(cv.width / LW, cv.height / LH); const kf = Math.floor(k);
+  if (kf >= 1 && kf / k >= 0.85) k = kf;            // escala entera cuando es posible
+  pres.k = k; pres.x = Math.round((cv.width - LW * k) / 2); pres.y = Math.round((cv.height - LH * k) / 2);
 }
 addEventListener('resize', resize); resize();
 
@@ -38,15 +38,6 @@ function shade(hex, amt) { // amt -1..1
   const f = amt < 0 ? 0 : 255, p = Math.abs(amt);
   r = Math.round(lerp(r, f, p)); g = Math.round(lerp(g, f, p)); b = Math.round(lerp(b, f, p));
   return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
-}
-function text(c, s, x, y, size, fill, align, stroke, sw) {
-  c.font = '900 ' + size + 'px ' + FONT; c.textAlign = align || 'center'; c.textBaseline = 'middle';
-  if (stroke) { c.lineJoin = 'round'; c.lineWidth = sw || size * 0.18; c.strokeStyle = stroke; c.strokeText(s, x, y); }
-  c.fillStyle = fill; c.fillText(s, x, y);
-}
-function fitText(c, s, x, y, maxW, size, fill, align, stroke) {
-  c.font = '900 ' + size + 'px ' + FONT; const w = c.measureText(s).width;
-  text(c, s, x, y, w > maxW ? Math.floor(size * maxW / w) : size, fill, align, stroke);
 }
 function fillStroke(c, fill, stroke, lw) {
   if (fill) { c.fillStyle = fill; c.fill(); }
@@ -93,7 +84,7 @@ function carton(c, x, y, w, h, glow, t) { // (x,y) esquina sup. izq. del frente
   rrect(c, x, y, w, h, 3, '#ffd23f', '#8a6a00', 2);
   rrect(c, x + w * 0.1, y + h * 0.1, w * 0.8, h * 0.52, 3, '#fff6c4');
   pineapple(c, x + w / 2, y + h * 0.58, w / 150 * 1.1, false);
-  text(c, 'PIÑA', x + w / 2, y + h * 0.82, Math.max(6, w * 0.26), '#c05a00', 'center');
+  if (w >= 40) text(c, 'PIÑA', x + w / 2, y + h * 0.82, 16, '#c05a00', 'center');
 }
 function glass(c, x, y, s, level, glow, t) { // (x,y) = centro de la base
   c.save(); c.translate(x, y); c.scale(s, s);
@@ -131,13 +122,100 @@ function isDown(p, a) { for (const code of BINDS[p][a]) if (held[code]) return t
 function readInput(p) { const o = {}; for (const a in BINDS[p]) o[a] = isDown(p, a); return o; }
 const confirmKey = () => edgeCodes.has('Enter') || edgeCodes.has('NumpadEnter');
 function endTick() { edge[0] = {}; edge[1] = {}; edgeCodes.clear(); }
+// ===================== 01b · FUENTE DE PÍXELES + CUANTIZADOR 16 BITS =====================
+// Fuente bitmap 5x7 dibujada en código (sin archivos externos). Cubre ñ, tildes, ¡ ¿ y flechas.
+const GLYPHS = {
+  'A': '.###./#...#/#...#/#####/#...#/#...#/#...#', 'B': '####./#...#/#...#/####./#...#/#...#/####.',
+  'C': '.###./#...#/#..../#..../#..../#...#/.###.', 'D': '####./#...#/#...#/#...#/#...#/#...#/####.',
+  'E': '#####/#..../#..../####./#..../#..../#####', 'F': '#####/#..../#..../####./#..../#..../#....',
+  'G': '.###./#...#/#..../#.###/#...#/#...#/.###.', 'H': '#...#/#...#/#...#/#####/#...#/#...#/#...#',
+  'I': '#####/..#../..#../..#../..#../..#../#####', 'J': '..###/...#./...#./...#./...#./#..#./.##..',
+  'K': '#...#/#..#./#.#../##.../#.#../#..#./#...#', 'L': '#..../#..../#..../#..../#..../#..../#####',
+  'M': '#...#/##.##/#.#.#/#.#.#/#...#/#...#/#...#', 'N': '#...#/##..#/#.#.#/#..##/#...#/#...#/#...#',
+  'O': '.###./#...#/#...#/#...#/#...#/#...#/.###.', 'P': '####./#...#/#...#/####./#..../#..../#....',
+  'Q': '.###./#...#/#...#/#...#/#.#.#/#..#./.##.#', 'R': '####./#...#/#...#/####./#.#../#..#./#...#',
+  'S': '.####/#..../#..../.###./....#/....#/####.', 'T': '#####/..#../..#../..#../..#../..#../..#..',
+  'U': '#...#/#...#/#...#/#...#/#...#/#...#/.###.', 'V': '#...#/#...#/#...#/#...#/#...#/.#.#./..#..',
+  'W': '#...#/#...#/#...#/#.#.#/#.#.#/##.##/#...#', 'X': '#...#/#...#/.#.#./..#../.#.#./#...#/#...#',
+  'Y': '#...#/#...#/.#.#./..#../..#../..#../..#..', 'Z': '#####/....#/...#./..#../.#.../#..../#####',
+  '0': '.###./#...#/#..##/#.#.#/##..#/#...#/.###.', '1': '..#../.##../..#../..#../..#../..#../.###.',
+  '2': '.###./#...#/....#/...#./..#../.#.../#####', '3': '####./....#/....#/.###./....#/....#/####.',
+  '4': '...#./..##./.#.#./#..#./#####/...#./...#.', '5': '#####/#..../####./....#/....#/#...#/.###.',
+  '6': '.###./#..../#..../####./#...#/#...#/.###.', '7': '#####/....#/...#./..#../.#.../.#.../.#...',
+  '8': '.###./#...#/#...#/.###./#...#/#...#/.###.', '9': '.###./#...#/#...#/.####/....#/....#/.###.',
+  '.': '...../...../...../...../...../...../..#..', ',': '...../...../...../...../...../..#../.#...',
+  ':': '...../..#../...../...../..#../...../.....', ';': '...../..#../...../...../..#../..#../.#...',
+  '!': '..#../..#../..#../..#../..#../...../..#..', '¡': '..#../...../..#../..#../..#../..#../..#..',
+  '?': '.###./#...#/....#/...#./..#../...../..#..', '¿': '..#../...../..#../.#.../#..../#...#/.###.',
+  '-': '...../...../...../.###./...../...../.....', '+': '...../..#../..#../#####/..#../..#../.....',
+  '/': '....#/....#/...#./..#../.#.../#..../#....', '·': '...../...../...../..#../...../...../.....',
+  '$': '..#../.####/#.#../.###./..#.#/####./..#..', '%': '##..#/##..#/...#./..#../.#.../#..##/#..##',
+  "'": '..#../..#../...../...../...../...../.....', '(': '...#./..#../.#.../.#.../.#.../..#../...#.', ')': '.#.../..#../...#./...#./...#./..#../.#...',
+  '←': '...../..#../.#.../#####/.#.../..#../.....', '→': '...../..#../...#./#####/...#./..#../.....',
+  '↑': '..#../.###./#.#.#/..#../..#../..#../..#..', '↓': '..#../..#../..#../#.#.#/.###./..#../.....',
+  '=': '...../...../#####/...../#####/...../.....', ' ': '...../...../...../...../...../...../.....'
+};
+const GL = {};
+for (const k in GLYPHS) GL[k] = GLYPHS[k].split('/');
+const ACUTE = { 'Á': 'A', 'É': 'E', 'Í': 'I', 'Ó': 'O', 'Ú': 'U' };
+const pxScale = size => Math.max(1, Math.round(size / 16));
+const textW = (s, sc) => (s.length * 6 - 1) * sc;       // ancho en píxeles internos
+function pxText(c, str, x, y, sc, fill, align, stroke) {
+  str = String(str).toUpperCase();
+  const u = 2 * sc;                                       // 1 píxel de fuente = u unidades (espacio 960x540)
+  const w = textW(str, 1) * u;
+  let x0 = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
+  x0 = Math.round(x0 / 2) * 2; const y0 = Math.round((y - 3.5 * u) / 2) * 2;
+  const draw = (ox, oy, col) => {
+    c.fillStyle = col;
+    for (let i = 0; i < str.length; i++) {
+      let ch = str[i], acc = null;
+      if (ACUTE[ch]) { acc = 'a'; ch = ACUTE[ch]; } else if (ch === 'Ñ') { acc = 'n'; ch = 'N'; }
+      const g = GL[ch] || GL['?'], gx = x0 + i * 6 * u + ox;
+      for (let r = 0; r < 7; r++) { const row = g[r]; for (let q = 0; q < 5; q++) if (row[q] === '#') c.fillRect(gx + q * u, y0 + r * u + oy, u, u); }
+      if (acc === 'a') c.fillRect(gx + 3 * u, y0 - 2 * u + oy, u, u);
+      else if (acc === 'n') { for (const q of [1, 2, 4]) c.fillRect(gx + q * u, y0 - 2 * u + oy, u, u); for (const q of [0, 2, 3]) c.fillRect(gx + q * u, y0 - u + oy, u, u); }
+    }
+  };
+  if (stroke) { const o = 2 * Math.ceil(sc / 2); for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o], [-o, -o], [o, -o], [-o, o], [o, o]]) draw(dx, dy, stroke); }
+  draw(0, 0, fill);
+}
+function text(c, s, x, y, size, fill, align, stroke) { pxText(c, s, x, y, pxScale(size), fill, align || 'center', stroke); }
+function fitText(c, str, x, y, maxW, size, fill, align, stroke) { // devuelve nº de líneas usadas
+  str = String(str); let sc = pxScale(size);
+  while (sc > 1 && textW(str, sc) * 2 > maxW) sc--;
+  if (textW(str, sc) * 2 <= maxW) { pxText(c, str, x, y, sc, fill, align || 'center', stroke); return 1; }
+  const mid = str.length / 2; let best = -1;
+  for (let i = 0; i < str.length; i++) if (str[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  if (best < 0) { pxText(c, str, x, y, 1, fill, align || 'center', stroke); return 1; }
+  const lh = 18 * sc;
+  pxText(c, str.slice(0, best), x, y - lh / 2, sc, fill, align || 'center', stroke);
+  pxText(c, str.slice(best + 1), x, y + lh / 2, sc, fill, align || 'center', stroke);
+  return 2;
+}
+// ---------- Cuantizador: reduce la paleta y tramado (dither) estilo SNES/CPS1 ----------
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+let QLV = 8, QDA = 0.35;
+function quantize(c) {
+  const img = c.getImageData(0, 0, LW, LH), d = img.data, step = 255 / (QLV - 1), inv = 1 / step, mx = QLV - 1;
+  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+    const i = (y * LW + x) * 4, t = (BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.47) * QDA;
+    for (let k = 0; k < 3; k++) { let v = Math.round(d[i + k] * inv + t); d[i + k] = (v < 0 ? 0 : v > mx ? mx : v) * step; }
+    d[i + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+}
+function present() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(lo, 0, 0, LW, LH, pres.x, pres.y, Math.round(LW * pres.k), Math.round(LH * pres.k));
+}
 // ===================== 02 · PLANTEL DE LUCHADORES (fácil de ampliar) =====================
 // Para añadir un luchador: agrega un objeto a ROSTER y (opcional) un decor en DECOR con el mismo id.
 // Para usar dibujos/sprites propios: pon  sprite: {img: Image, w:, h:, ox:, oy:}  en el luchador;
 // si existe, drawFighter() dibuja esa imagen (con flip según facing) en lugar del sumo procedural.
 const ROSTER = [
   { id: 'pesonator', name: 'El Pesonator Terminator', short: 'PESONATOR', tag: 'Sumo cíborg del futuro', ui: '#e53935',
-    skin: '#d9a58b', hair: '#1a1a1a', belt: '#17171a', armF: '#a9b7c0', shout: '¡VOLVERÉ… A GOLPEAR!',
+    skin: '#d9a58b', hair: '#1a1a1a', belt: '#17171a', armF: '#a9b7c0', shout: '¡VOLVERÉ A GOLPEAR!',
     special: { name: 'Panzazo Cohete', kind: 'dash', startup: 12, active: 24, recovery: 22, speed: 12, dmg: 15, kb: 13, stun: 26, hs: 8, shake: 8, fx: '#ff7a1a' } },
   { id: 'roca', name: 'El Peso Roca', short: 'PESO ROCA', tag: 'Sumo luchador mexicano', ui: '#e91e8c',
     skin: '#cc9060', hair: '#16100c', belt: '#18a85a', legColor: '#18a85a', shout: '¡LUCHA LIBRE!',
@@ -298,7 +376,7 @@ function projectileDraw(c, p) { // hamburguesa voladora
 }
 // ===================== 03 · DIBUJO DE LUCHADORES (sumo procedural) =====================
 function poseOf(f) {
-  const t = f.anim, m = f.move, st = f.state;
+  const t = Math.floor(f.anim / 5) * 5, m = f.move, st = f.state;
   const P = { lean: 0, drop: 0, bellyS: 1, sx: 1, sy: 1, rot: 0, jig: 0, dy: 0, face: 'norm',
     hF: [56, -98], hB: [-44, -100], fF: [32, 0], fB: [-32, 0], drink: false };
   const air = f.y < GROUND - 2;
@@ -352,7 +430,7 @@ function limb(c, x0, y0, x1, y1, w, col, bend) {
 }
 
 function drawFighter(c, f) {
-  const ch = f.ch, P = poseOf(f), t = f.anim, d = P.drop;
+  const ch = f.ch, P = poseOf(f), t = Math.floor(f.anim / 5) * 5, d = P.drop;
   if (ch.sprite && ch.sprite.img && ch.sprite.img.complete) { // gancho para dibujos propios
     const s = ch.sprite; c.save(); c.translate(f.x, f.y); c.scale(f.facing, 1); c.drawImage(s.img, -(s.ox || s.w / 2), -(s.oy || s.h), s.w, s.h); c.restore(); return;
   }
@@ -360,7 +438,7 @@ function drawFighter(c, f) {
   const skin = ch.skin, skinD = shade(skin, -0.22), line = '#3b2216';
   const g = { t, d, P, f, hx: 10, hy: -172 + d, hr: 28, bx: 18, by: -90 + d, br: 54 * P.bellyS, beltY: -60 + d,
     sxF: 26, syF: -146 + d, sxB: -22, syB: -146 + d };
-  c.save(); c.translate(f.x, f.y); c.scale(f.facing, 1);
+  c.save(); c.translate(Math.round(f.x / 2) * 2, Math.round(f.y / 2) * 2); c.scale(f.facing, 1);
   if (f.tint) c.filter = 'hue-rotate(70deg) saturate(1.2)';
   if (f.flash > 0 && (f.flash & 2)) c.filter = (f.tint ? 'hue-rotate(70deg) ' : '') + 'brightness(1.8)';
   c.translate(P.jig, P.dy);
@@ -421,8 +499,8 @@ function drawFace(c, g, P) {
   const {hx, hy} = g, ln = '#2a140a';
   const e1 = [hx + 5, hy - 4], e2 = [hx + 19, hy - 4];
   circ(c, hx + 10, hy + 9, 5, 'rgba(255,90,90,0.30)'); circ(c, hx + 24, hy + 9, 5, 'rgba(255,90,90,0.30)');
-  c.lineCap = 'round'; c.strokeStyle = ln; c.lineWidth = 2.5; c.fillStyle = ln;
-  const eyes = () => { for (const e of [e1, e2]) { ell(c, e[0], e[1], 4.2, 5, '#fff', ln, 1.5); circ(c, e[0] + 1.2, e[1] + 0.5, 2.2, ln); } };
+  c.lineCap = 'round'; c.strokeStyle = ln; c.lineWidth = 3.4; c.fillStyle = ln;
+  const eyes = () => { for (const e of [e1, e2]) { ell(c, e[0], e[1], 5.2, 6.2, '#fff', ln, 2); circ(c, e[0] + 1.6, e[1] + 0.5, 3, ln); } };
   switch (P.face) {
     case 'hurt': for (const e of [e1, e2]) { c.beginPath(); c.moveTo(e[0] - 4, e[1] - 4); c.lineTo(e[0] + 3, e[1]); c.lineTo(e[0] - 4, e[1] + 4); c.stroke(); } ell(c, hx + 16, hy + 14, 6, 7, '#7a1010', ln, 2); break;
     case 'ko': for (const e of [e1, e2]) { c.beginPath(); c.moveTo(e[0] - 4, e[1] - 4); c.lineTo(e[0] + 4, e[1] + 4); c.moveTo(e[0] + 4, e[1] - 4); c.lineTo(e[0] - 4, e[1] + 4); c.stroke(); } ell(c, hx + 16, hy + 14, 5, 6, '#7a1010', ln, 2); c.fillStyle = '#ff7a9a'; c.fillRect(hx + 14, hy + 16, 5, 6); break;
@@ -500,12 +578,12 @@ function paintMarket(c) {
         else { const rr0 = 9 + r() * 4; circ(c, x + rr0, by - rr0 * 1.6, rr0, cols[r() * cols.length | 0], 'rgba(0,0,0,0.35)', 1.5); rrect(c, x + 1, by - rr0 * 2.2, rr0 * 2 - 2, 6, 1, 'rgba(255,255,255,0.6)'); x += rr0 * 2 + 4; }
       }
       // etiqueta de precio
-      const px = ux + 20 + r() * 200; rrect(c, px, by + 7, 34, 14, 2, row % 2 ? '#ffeb3b' : '#fff', '#b71c1c', 1.5); text(c, ['$39', '2x1', '$59', '-30%', '$25'][r() * 5 | 0], px + 17, by + 14.5, 10, '#c62828', 'center');
+      const px = ux + 20 + r() * 200; rrect(c, px, by + 7, 40, 18, 2, row % 2 ? '#ffeb3b' : '#fff', '#b71c1c', 1.5); text(c, ['$39', '2x1', '$59', '-30%', '$25'][r() * 5 | 0], px + 20, by + 16, 10, '#c62828', 'center');
     }
   }
   // cartel de pasillo
-  c.strokeStyle = '#607d8b'; c.lineWidth = 2; c.beginPath(); c.moveTo(380, 40); c.lineTo(400, 158); c.moveTo(580, 40); c.lineTo(560, 158); c.stroke();
-  rrect(c, 330, 156, 300, 40, 8, '#00897b', '#004d40', 3); text(c, 'PASILLO 7 · JUGOS', 480, 176, 22, '#fff', 'center');
+  c.strokeStyle = '#607d8b'; c.lineWidth = 2; c.beginPath(); c.moveTo(380, 40); c.lineTo(400, 174); c.moveTo(580, 40); c.lineTo(560, 174); c.stroke();
+  rrect(c, 330, 172, 300, 40, 6, '#00897b', '#004d40', 3); text(c, 'PASILLO 7 · JUGOS', 480, 192, 22, '#fff', 'center');
   // carteles colgantes de precios
   for (const [x, y, a, s, col] of [[120, 60, -0.06, '¡OFERTA!', '#e53935'], [230, 74, 0.05, '$49', '#fbc02d'], [740, 62, 0.06, '2x1 PIÑA', '#e53935'], [850, 76, -0.05, '$29', '#fbc02d']]) {
     c.save(); c.translate(x, y); c.rotate(a); c.strokeStyle = '#607d8b'; c.lineWidth = 2; c.beginPath(); c.moveTo(-30, -24); c.lineTo(-20, 0); c.moveTo(30, -24); c.lineTo(20, 0); c.stroke();
@@ -568,12 +646,13 @@ function animTemple(c, t) {
   glass(c, 480, 344 + by, 1.45, 0.95, true, t);
   const r = rng(99); for (let i = 0; i < 28; i++) { const x = r() * W, y = 40 + r() * 400, ph = r() * 6; const a = 0.5 + 0.5 * Math.sin(t * 0.06 + ph); star(c, x, y, 2.5 * a + 0.5, 0.8, 4, 'rgba(255,240,160,' + a + ')', null); }
 }
+const PS = LW / W;
 const STAGES = [
   { id: 'fiambrera', name: 'La Fiambrera', desc: 'Dentro de una lonchera gigante', paint: paintLunchbox, anim: animLunchbox },
   { id: 'ultramercado', name: 'El Ultramercado', desc: 'Pasillo de jugos en oferta', paint: paintMarket, anim: animMarket },
   { id: 'templo', name: 'El Templo Final del Jugo', desc: 'El altar del último jugo', paint: paintTemple, anim: animTemple }
 ];
-for (const s of STAGES) { const o = document.createElement('canvas'); o.width = W * 2; o.height = H * 2; const oc = o.getContext('2d'); oc.scale(2, 2); s.paint(oc); s.bg = o; }
+for (const s of STAGES) { const o = document.createElement('canvas'); o.width = LW; o.height = LH; const oc = o.getContext('2d'); oc.scale(PS, PS); s.paint(oc); s.bg = o; }
 function drawStage(c, s, t) { c.drawImage(s.bg, 0, 0, W, H); s.anim(c, t); }
 // ===================== 05 · LÓGICA DE COMBATE =====================
 const MOVES = {
@@ -710,7 +789,7 @@ function spark(x, y, blocked, big) {
   FX.parts.push({ k: 'star', x, y, life: 14, max: 14, s: big ? 54 : 36, col: blocked ? '#9fd8ff' : '#fff27a' });
   for (let i = 0; i < (big ? 14 : 8); i++) { const a = Math.random() * TAU, v = 3 + Math.random() * 6; FX.parts.push({ k: 'dot', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, life: 20, max: 20, s: 3 + Math.random() * 3, col: blocked ? '#bfe6ff' : (Math.random() < 0.5 ? '#ffd23f' : '#ff7a1a') }); }
   if (blocked) FX.parts.push({ k: 'ring', x, y, life: 14, max: 14, s: 40, col: '#bfe6ff' });
-  else popText(x, y - 40, HIT_WORDS[Math.random() * HIT_WORDS.length | 0], '#ffe14a', big ? 34 : 24);
+  else popText(x, y - 40, HIT_WORDS[Math.random() * HIT_WORDS.length | 0], '#ffe14a', big ? 48 : 24);
 }
 function popText(x, y, s, col, size) { FX.parts.push({ k: 'text', x, y, vy: -0.8, life: 50, max: 50, s: size || 22, txt: s, col: col || '#fff' }); }
 function puff(x, y, col, n) { for (let i = 0; i < n; i++) FX.parts.push({ k: 'puff', x: x + (Math.random() - 0.5) * 20, y: y + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 1.5, life: 24, max: 24, s: 8 + Math.random() * 10, col }); }
@@ -725,7 +804,7 @@ function drawFx(c) {
     else if (p.k === 'dot') circ(c, p.x, p.y, p.s * a, p.col);
     else if (p.k === 'ring') { c.beginPath(); c.arc(p.x, p.y, p.s * (1.3 - a), 0, TAU); c.lineWidth = 5 * a; c.strokeStyle = p.col; c.stroke(); }
     else if (p.k === 'puff') circ(c, p.x, p.y, p.s * (1.4 - a * 0.4), p.col);
-    else if (p.k === 'text') text(c, p.txt, p.x, p.y, p.s * (1 + (1 - a) * 0.2), p.col, 'center', '#2a0a2a', 5);
+    else if (p.k === 'text') text(c, p.txt, p.x, p.y, p.s, p.col, 'center', '#2a0a2a');
     c.restore();
   }
 }
@@ -772,110 +851,106 @@ function tickMatch() {
 }
 // ===================== 06 · PANTALLAS, HUD Y BUCLE PRINCIPAL =====================
 const COLS = 3;
+const OL = '#1a0a2a';   // contorno de textos
 function stageBackdrop(c, s, dim) { drawStage(c, s, T); if (dim) { c.fillStyle = 'rgba(8,2,20,' + dim + ')'; c.fillRect(0, 0, W, H); } }
 function previewFighter(c, ch, x, y, s, facing, tint, anim) {
   const f = { ch, x: 0, y: GROUND, vx: 0, vy: 0, facing, state: 'idle', move: null, anim: anim || T, tint, flash: 0, mf: 0, crouch: false, blocking: false };
   c.save(); c.translate(x, y); c.scale(s, s); c.translate(0, -GROUND); drawFighter(c, f); c.restore();
 }
-function bigTitle(c, y, size) {
-  const wob = Math.sin(T * 0.05) * 3;
-  text(c, 'SUMOS DE PIÑAS', W / 2, y + wob, size, '#ffd23f', 'center', '#3a1260', size * 0.2);
-}
+function bigTitle(c, y, size) { text(c, 'SUMOS DE PIÑAS', W / 2, y + (Math.sin(T * 0.05) > 0 ? 2 : 0), size, '#ffd23f', 'center', '#3a1260'); }
 function drawTitle(c) {
   stageBackdrop(c, STAGES[2], 0.35);
-  const bob = Math.sin(T * 0.06) * 6;
+  const bob = Math.round(Math.sin(T * 0.06) * 3) * 2;
   pineapple(c, 120, 250 + bob, 1.9, true); pineapple(c, W - 120, 250 - bob, 1.9, true);
   previewFighter(c, ROSTER[(T / 240 | 0) % ROSTER.length], 275, 392, 0.85, 1, false);
   previewFighter(c, ROSTER[((T / 240 | 0) + 3) % ROSTER.length], W - 275, 392, 0.85, -1, false);
-  bigTitle(c, 96, 74);
-  text(c, 'La batalla por el último jugo', W / 2, 150, 28, '#fff', 'center', '#3a1260', 6);
+  bigTitle(c, 92, 64);
+  text(c, 'La batalla por el último jugo', W / 2, 150, 28, '#fff', 'center', '#3a1260');
   carton(c, W / 2 - 24, 200 + bob, 48, 78, true, T);
-  rrect(c, 130, 396, 700, 112, 16, 'rgba(10,4,30,0.82)', '#ffd23f', 2.5);
-  text(c, 'CONTROLES', W / 2, 410, 15, '#ffd23f', 'center');
-  const cx = [0, 290, 385, 485, 585, 668, 760];
+  rrect(c, 80, 384, 800, 118, 8, 'rgba(10,4,30,0.88)', '#ffd23f', 3);
+  text(c, 'CONTROLES', W / 2, 398, 17, '#ffd23f', 'center');
+  const cx = [0, 230, 330, 465, 610, 715, 820];
   const rows = [
-    ['', 'Mover', 'Saltar', 'Agachar / Bloquear', 'Bofetada', 'Pisotón', 'Especial'],
+    ['', 'Mover', 'Saltar', 'Agachar/Bloq.', 'Bofetada', 'Pisotón', 'Especial'],
     ['J1', 'A / D', 'W', 'S', 'F', 'G', 'H'],
-    ['J2', '← / →', '↑', '↓', 'K', 'L', 'Ñ  ó  J']
+    ['J2', '← / →', '↑', '↓', 'K', 'L', 'Ñ  o  J']
   ];
-  rows.forEach((r, i) => r.forEach((s, j) => { text(c, s, j === 0 ? 150 : cx[j], 430 + i * 22, i === 0 ? 13 : 17, i === 0 ? '#cfc2ff' : (i === 1 ? '#ff8a80' : '#82b1ff'), j === 0 ? 'left' : 'center'); }));
-  text(c, 'Bloquea con ↓/S o la tecla hacia atrás · Gana quien gane 2 rondas · 99 segundos por ronda', W / 2, 494, 12, '#e8e0ff', 'center');
-  if ((T >> 5) & 1) text(c, 'Pulsa ENTER para empezar', W / 2, 526, 26, '#fff', 'center', '#3a1260', 6);
+  rows.forEach((r, i) => r.forEach((s, j) => { text(c, s, j === 0 ? 100 : cx[j], 420 + i * 22, 17, i === 0 ? '#cfc2ff' : (i === 1 ? '#ff8a80' : '#82b1ff'), j === 0 ? 'left' : 'center'); }));
+  text(c, 'Bloquea con ↓/S o la tecla hacia atrás · 2 rondas · 99 segundos', W / 2, 482, 17, '#e8e0ff', 'center');
+  if ((T >> 5) & 1) text(c, 'Pulsa ENTER para empezar', W / 2, 519, 26, '#fff', 'center', '#3a1260');
 }
 function drawChars(c) {
   stageBackdrop(c, STAGES[1], 0.7);
-  text(c, 'ELIGE TU LUCHADOR', W / 2, 40, 36, '#ffd23f', 'center', '#3a1260', 8);
-  const cw = 150, chh = 160, gx = W / 2 - cw * 1.5, gy = 92;
+  text(c, 'ELIGE TU LUCHADOR', W / 2, 38, 36, '#ffd23f', 'center', '#3a1260');
+  const cw = 150, chh = 160, gx = W / 2 - cw * 1.5, gy = 76;
   ROSTER.forEach((ch, i) => {
     const x = gx + (i % COLS) * cw, y = gy + (i / COLS | 0) * (chh + 8);
-    rrect(c, x + 3, y, cw - 6, chh, 12, 'rgba(20,8,50,0.85)', ch.ui, 3);
-    previewFighter(c, ch, x + cw / 2 - 4, y + 118, 0.5, 1, false);
-    fitText(c, ch.short, x + cw / 2, y + 144, cw - 16, 17, '#fff', 'center');
+    rrect(c, x + 3, y, cw - 6, chh, 6, 'rgba(20,8,50,0.88)', ch.ui, 4);
+    previewFighter(c, ch, x + cw / 2 - 4, y + 120, 0.5, 1, false);
+    fitText(c, ch.short, x + cw / 2, y + 146, cw - 16, 17, '#fff', 'center');
     for (let p = 0; p < 2; p++) if (sel.cur[p] === i) {
-      const col = p ? '#4da6ff' : '#ff4d4d'; const pulse = sel.done[p] ? 0 : Math.sin(T * 0.2) * 2;
-      c.save(); c.lineWidth = 5; c.strokeStyle = col; c.strokeRect(x + 1 - pulse - p * 3, y - 2 - pulse - p * 3, cw - 2 + pulse * 2 + p * 6, chh + 4 + pulse * 2 + p * 6); c.restore();
-      rrect(c, x + (p ? cw - 44 : 6), y + 4, 36, 18, 5, col); text(c, p ? 'J2' : 'J1', x + (p ? cw - 26 : 24), y + 13, 13, '#fff', 'center');
-      if (sel.done[p]) text(c, '¡LISTO!', x + cw / 2, y + 28 + p * 18, 15, col, 'center', '#fff', 4);
+      const col = p ? '#4da6ff' : '#ff4d4d'; const pulse = sel.done[p] ? 0 : ((T >> 3) & 1) * 2;
+      c.save(); c.lineWidth = 6; c.strokeStyle = col; c.strokeRect(x + 2 - pulse - p * 4, y - 2 - pulse - p * 4, cw - 4 + pulse * 2 + p * 8, chh + 4 + pulse * 2 + p * 8); c.restore();
+      rrect(c, x + (p ? cw - 44 : 6), y + 6, 38, 20, 2, col); text(c, p ? 'J2' : 'J1', x + (p ? cw - 25 : 25), y + 16, 17, '#fff', 'center');
+      if (sel.done[p]) text(c, '¡LISTO!', x + cw / 2, y + 40 + p * 18, 17, col, 'center', '#fff');
     }
   });
   for (let p = 0; p < 2; p++) {
     const ch = ROSTER[sel.cur[p]], cx = p ? W - 125 : 125, col = p ? '#4da6ff' : '#ff4d4d';
-    rrect(c, cx - 112, 92, 224, 328, 14, 'rgba(10,4,30,0.7)', col, 3);
-    text(c, p ? 'JUGADOR 2' : 'JUGADOR 1', cx, 112, 16, col, 'center');
-    previewFighter(c, ch, cx, 340, 0.9, p ? -1 : 1, p === 1 && sel.cur[0] === sel.cur[1], T);
-    fitText(c, ch.name, cx, 372, 208, 21, '#fff', 'center', '#000');
-    fitText(c, ch.tag, cx, 394, 208, 13, '#d8ccff', 'center');
-    fitText(c, 'Especial: ' + ch.special.name, cx, 410, 208, 13, '#ffd23f', 'center');
+    rrect(c, cx - 112, 76, 224, 374, 6, 'rgba(10,4,30,0.8)', col, 4);
+    text(c, p ? 'JUGADOR 2' : 'JUGADOR 1', cx, 94, 17, col, 'center');
+    previewFighter(c, ch, cx, 282, 0.72, p ? -1 : 1, p === 1 && sel.cur[0] === sel.cur[1], T);
+    let y = 306;
+    const blk = (str, col, stroke) => { let sc = 1; const ln = textW(str, 1) * 2 > 208 ? 2 : 1; fitText(c, str, cx, y + ln * 9, 208, 17, col, 'center', stroke); y += ln * 18 + 8; };
+    blk(ch.name, '#fff', OL); blk(ch.tag, '#d8ccff'); blk('Especial:', '#ffd23f'); blk(ch.special.name, '#ffe98a');
   }
-  text(c, 'J1: A/D/W/S elegir · F confirmar · G cancelar        J2: flechas elegir · K confirmar · L cancelar', W / 2, 475, 15, '#fff', 'center');
-  text(c, sel.done[0] && sel.done[1] ? '¡A elegir escenario!' : 'Esc: volver al título', W / 2, 505, 15, '#cfc2ff', 'center');
+  text(c, 'J1: A/D/W/S elegir · F confirmar · G cancelar', W / 2, 462, 17, '#ff9a9a', 'center');
+  text(c, 'J2: flechas elegir · K confirmar · L cancelar', W / 2, 482, 17, '#9ac8ff', 'center');
+  text(c, sel.done[0] && sel.done[1] ? '¡A elegir escenario!' : 'Esc: volver al título', W / 2, 510, 17, '#cfc2ff', 'center');
 }
 function drawStages(c) {
-  stageBackdrop(c, STAGES[stageIdx], 0.45);
-  text(c, 'ELIGE EL ESCENARIO', W / 2, 40, 36, '#ffd23f', 'center', '#3a1260', 8);
-  const cw = 290, chh = 200;
+  stageBackdrop(c, STAGES[stageIdx], 0.78);
+  text(c, 'ELIGE EL ESCENARIO', W / 2, 38, 36, '#ffd23f', 'center', '#3a1260');
+  const cw = 290, chh = 180;
   STAGES.forEach((s, i) => {
-    const x = 40 + i * (cw + 15), y = 110, on = i === stageIdx;
-    c.save(); if (on) { c.translate(x + cw / 2, y + chh / 2); c.scale(1.06, 1.06); c.translate(-x - cw / 2, -y - chh / 2); }
-    c.save(); c.beginPath(); c.roundRect(x, y, cw, chh, 12); c.clip(); c.drawImage(s.bg, x, y, cw, chh); if (!on) { c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(x, y, cw, chh); } c.restore();
-    rrect(c, x, y, cw, chh, 12, null, on ? '#ffd23f' : '#6a5a9a', on ? 6 : 3);
-    text(c, (i + 1) + '. ' + s.name, x + cw / 2, y + chh + 28, i === 2 ? 19 : 24, on ? '#ffd23f' : '#fff', 'center', '#2a0a3a', 5);
-    fitText(c, s.desc, x + cw / 2, y + chh + 54, cw - 10, 15, '#d8ccff', 'center');
-    c.restore();
+    const x = 40 + i * (cw + 15), y = 84, on = i === stageIdx;
+    c.save(); c.beginPath(); c.roundRect(x, y, cw, chh, 4); c.clip(); c.drawImage(s.bg, x, y, cw, chh); if (!on) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x, y, cw, chh); } c.restore();
+    rrect(c, x, y, cw, chh, 4, null, on ? '#ffd23f' : '#6a5a9a', on ? 8 : 4);
+    let yy = y + chh + 24; const n = fitText(c, (i + 1) + '. ' + s.name, x + cw / 2, yy, cw - 6, 17, on ? '#ffd23f' : '#fff', 'center', OL);
+    yy += n === 2 ? 44 : 30; fitText(c, s.desc, x + cw / 2, yy, cw - 6, 17, '#d8ccff', 'center');
   });
   previewFighter(c, ROSTER[sel.cur[0]], 100, 505, 0.42, 1, false); previewFighter(c, ROSTER[sel.cur[1]], W - 100, 505, 0.42, -1, sel.cur[0] === sel.cur[1]);
-  text(c, '← → elegir (A/D o flechas) · ENTER / F / K confirmar · Esc: volver', W / 2, 500, 16, '#fff', 'center');
+  text(c, '← → elegir (A/D o flechas) · ENTER / F / K confirmar · Esc: volver', W / 2, 500, 17, '#fff', 'center', OL);
 }
 function hudBar(c, f, x, w, right) {
-  const r = clamp(f.hp / f.maxHp0, 0, 1), rs = clamp(f.shown / 100, 0, 1);
-  rrect(c, x - 3, 24, w + 6, 30, 8, '#14061f', '#ffd23f', 3);
+  const r = clamp(f.hp / 100, 0, 1), rs = clamp(f.shown / 100, 0, 1);
+  rrect(c, x - 4, 22, w + 8, 34, 4, '#14061f', '#ffd23f', 4);
   const fill = (rat, col) => { const ww = w * rat; c.fillStyle = col; c.fillRect(right ? x + w - ww : x, 27, ww, 24); };
   fill(rs, '#fff'); const g = c.createLinearGradient(0, 27, 0, 51); const col = r > 0.5 ? ['#7dff6a', '#2fb52a'] : r > 0.25 ? ['#ffe14a', '#d9a400'] : ['#ff6a5a', '#c01818']; g.addColorStop(0, col[0]); g.addColorStop(1, col[1]); fill(r, g);
-  c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(right ? x + w - w * r : x, 27, w * r, 7);
-  fitText(c, f.ch.name, right ? x + w : x, 14, 260, 17, '#fff', right ? 'right' : 'left', '#14061f');
-  // medidor de especial
-  const cr = 1 - f.cool / COOL; c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(right ? x + w - 150 : x, 60, 150, 8);
+  c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(right ? x + w - w * r : x, 27, w * r, 6);
+  fitText(c, f.ch.name, right ? x + w : x, 12, 370, 17, '#fff', right ? 'right' : 'left', OL);
+  const cr = 1 - f.cool / COOL; c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(right ? x + w - 150 : x, 60, 150, 8);
   c.fillStyle = cr >= 1 ? ((T >> 3) & 1 ? '#ffd23f' : '#fff27a') : '#a07a30'; c.fillRect(right ? x + w - 150 * cr : x, 60, 150 * cr, 8);
-  text(c, cr >= 1 ? 'ESPECIAL LISTO' : 'ESPECIAL', right ? x + w - 156 : x + 156, 64, 10, cr >= 1 ? '#ffd23f' : '#b9a8d8', right ? 'right' : 'left');
-  for (let i = 0; i < ROUNDS_TO_WIN; i++) { const px = right ? x + w - 18 - i * 30 : x + 18 + i * 30; ctxPine(c, px, 100, i < f.wins); }
+  text(c, cr >= 1 ? 'Especial listo' : 'Especial', right ? x + w - 158 : x + 158, 65, 17, cr >= 1 ? '#ffd23f' : '#d9ccf5', right ? 'right' : 'left', OL);
+  for (let i = 0; i < ROUNDS_TO_WIN; i++) { const px = right ? x + w - 18 - i * 30 : x + 18 + i * 30; ctxPine(c, px, 104, i < f.wins); }
 }
 function ctxPine(c, x, y, won) { c.save(); if (!won) c.globalAlpha = 0.35; pineapple(c, x, y, 0.3, won); c.restore(); }
 function drawHUD(c) {
-  const [a, b] = M.f; a.maxHp0 = b.maxHp0 = 100;
+  const [a, b] = M.f;
   hudBar(c, a, 40, 370, false); hudBar(c, b, 550, 370, true);
-  circ(c, W / 2, 42, 33, '#14061f', '#ffd23f', 4); text(c, String(Math.max(0, M.timer)), W / 2, 44, 36, M.timer <= 10 ? '#ff6a5a' : '#fff', 'center');
-  carton(c, W / 2 - 11, 92, 22, 36, true, T); text(c, 'EL ÚLTIMO JUGO', W / 2, 142, 10, '#ffe66a', 'center');
+  circ(c, W / 2, 42, 33, '#14061f', '#ffd23f', 4); text(c, String(Math.max(0, M.timer)), W / 2, 43, 36, M.timer <= 10 ? '#ff6a5a' : '#fff', 'center');
+  carton(c, W / 2 - 11, 92, 22, 36, true, T); text(c, 'El último jugo', W / 2, 146, 17, '#ffe66a', 'center', OL);
 }
 function banner(c, s, y, size, col) {
   const k = M.pt; const pop = 1 + Math.max(0, (12 - k) / 12) * 0.6;
-  c.save(); c.translate(W / 2, y); c.scale(pop, pop); text(c, s, 0, 0, size, col || '#fff', 'center', '#2a0a3a', size * 0.2); c.restore();
+  c.save(); c.translate(W / 2, y); c.scale(pop, pop); text(c, s, 0, 0, size, col || '#fff', 'center', OL); c.restore();
 }
 function drawFight(c) {
   c.save();
-  if (FX.shake > 0) c.translate((Math.random() - 0.5) * FX.shake * 2, (Math.random() - 0.5) * FX.shake * 2);
+  if (FX.shake > 0) c.translate(Math.round((Math.random() - 0.5) * FX.shake * 0.7) * 2, Math.round((Math.random() - 0.5) * FX.shake * 0.7) * 2);
   drawStage(c, STAGES[stageIdx], T);
   const [a, b] = M.f;
-  for (const f of M.f) { const h = clamp((GROUND - f.y) / 160, 0, 1); ell(c, f.x, GROUND + 6, 62 * (1 - h * 0.4), 11 * (1 - h * 0.4), 'rgba(0,0,0,' + (0.35 - h * 0.15) + ')'); }
+  for (const f of M.f) { const h = clamp((GROUND - f.y) / 160, 0, 1); ell(c, f.x, GROUND + 6, 62 * (1 - h * 0.4), 11 * (1 - h * 0.4), 'rgba(0,0,0,' + (0.4 - h * 0.15) + ')'); }
   drawFighter(c, a); drawFighter(c, b);
   for (const p of M.proj) projectileDraw(c, p);
   drawFx(c);
@@ -883,12 +958,12 @@ function drawFight(c) {
   drawHUD(c);
   if (M.phase === 'intro') {
     if (M.pt < 80) { const last = M.round > 1 && M.f[0].wins === 1 && M.f[1].wins === 1; banner(c, last ? '¡RONDA FINAL!' : 'RONDA ' + M.round, 240, 72, '#ffd23f'); }
-    else { M.pt2 = M.pt - 80; const k = M.pt; c.save(); c.translate(W / 2, 240); const s = 1 + Math.max(0, (92 - k) / 12) * 0.6; c.scale(s, s); text(c, '¡PELEA!', 0, 0, 96, '#ff5a3a', 'center', '#2a0a3a', 18); c.restore(); }
+    else { const k = M.pt; c.save(); c.translate(W / 2, 240); const s = 1 + Math.max(0, (92 - k) / 12) * 0.6; c.scale(s, s); text(c, '¡PELEA!', 0, 0, 96, '#ff5a3a', 'center', OL); c.restore(); }
   } else if (M.phase === 'ko') {
     const w = M.roundWinner;
     const msg = M.reason === 'time' ? (w ? '¡TIEMPO!' : '¡EMPATE!') : (w ? 'K.O.' : '¡K.O. DOBLE!');
     banner(c, msg, 230, M.reason === 'ko' && w ? 130 : 84, '#ff4a3a');
-    if (M.pt > 70) text(c, w ? 'Gana la ronda: ' + w.ch.short : 'Se repite la ronda', W / 2, 310, 30, '#fff', 'center', '#2a0a3a', 7);
+    if (M.pt > 70) text(c, w ? 'Gana la ronda: ' + w.ch.short : 'Se repite la ronda', W / 2, 320, 28, '#fff', 'center', OL);
   }
 }
 function drawMatch(c) {
@@ -896,14 +971,14 @@ function drawMatch(c) {
   stageBackdrop(c, STAGES[stageIdx], 0.6);
   const sp = c.createRadialGradient(W / 2, 330, 20, W / 2, 330, 330); sp.addColorStop(0, 'rgba(255,240,150,0.45)'); sp.addColorStop(1, 'rgba(255,240,150,0)'); c.fillStyle = sp; c.fillRect(0, 0, W, H);
   if (!M.conf.length) for (let i = 0; i < 40; i++) M.conf.push({ x: Math.random() * W, y: Math.random() * -H, v: 1 + Math.random() * 2, s: 0.18 + Math.random() * 0.15, ph: Math.random() * 6 });
-  for (const k of M.conf) { k.y += k.v; if (k.y > H + 40) k.y = -40; c.save(); c.translate(k.x + Math.sin(T * 0.05 + k.ph) * 20, k.y); c.rotate(Math.sin(T * 0.04 + k.ph)); pineapple(c, 0, 0, k.s, k.ph > 3); c.restore(); }
+  for (const k of M.conf) { k.y += k.v; if (k.y > H + 40) k.y = -40; c.save(); c.translate(Math.round((k.x + Math.sin(T * 0.05 + k.ph) * 20) / 2) * 2, Math.round(k.y / 2) * 2); pineapple(c, 0, 0, k.s, k.ph > 3); c.restore(); }
   w.x = W / 2 - 30; w.y = GROUND; w.facing = 1;
   c.save(); c.translate(W / 2, 520); c.scale(1.3, 1.3); c.translate(-w.x, -GROUND); drawFighter(c, w); c.restore();
-  text(c, '¡GANADOR!', W / 2, 52, 30, '#fff', 'center', '#3a1260', 7);
-  fitText(c, w.ch.name, W / 2, 104, 800, 62, '#ffd23f', 'center', '#3a1260');
-  text(c, 'se toma el último jugo de piña 🍍', W / 2, 152, 24, '#fff', 'center', '#3a1260', 6);
-  text(c, 'Rondas: ' + M.f[0].wins + ' - ' + M.f[1].wins, 150, 480, 20, '#fff', 'center', '#3a1260', 5);
-  if ((T >> 5) & 1) text(c, 'ENTER: revancha · ESC: elegir luchadores', W / 2, 515, 22, '#fff', 'center', '#3a1260', 6);
+  text(c, '¡GANADOR!', W / 2, 44, 30, '#fff', 'center', OL);
+  fitText(c, w.ch.name, W / 2, 98, 900, 62, '#ffd23f', 'center', OL);
+  text(c, 'se toma el último jugo de piña', W / 2, 152, 24, '#fff', 'center', OL);
+  text(c, 'Rondas: ' + M.f[0].wins + ' - ' + M.f[1].wins, 24, 490, 17, '#fff', 'left', OL);
+  if ((T >> 5) & 1) text(c, 'ENTER: revancha · ESC: elegir luchadores', W / 2, 520, 22, '#fff', 'center', OL);
 }
 
 // ---------- Menús (lógica) ----------
@@ -940,9 +1015,10 @@ function tick() {
   endTick();
 }
 function render() {
-  const c = ctx; c.setTransform(viewScale, 0, 0, viewScale, 0, 0); c.clearRect(0, 0, W, H);
+  const c = lctx; c.setTransform(PS, 0, 0, PS, 0, 0); c.imageSmoothingEnabled = true; c.globalAlpha = 1; c.filter = 'none';
   if (scene === 'title') drawTitle(c); else if (scene === 'chars') drawChars(c); else if (scene === 'stages') drawStages(c);
   else if (scene === 'fight') drawFight(c); else if (scene === 'match') drawMatch(c);
+  quantize(c); present();
 }
 let last = performance.now(), acc = 0; const STEP = 1000 / 60;
 function frame(now) {
@@ -952,7 +1028,7 @@ function frame(now) {
   render();
 }
 // Ayudas de depuración / pruebas
-window.__game = { get scene() { return scene; }, get M() { return M; }, sel, get stageIdx() { return stageIdx; }, ROSTER, STAGES, setStage(i) { stageIdx = i; } };
+window.__game = { get scene() { return scene; }, get M() { return M; }, sel, get stageIdx() { return stageIdx; }, ROSTER, STAGES, setStage(i) { stageIdx = i; }, set q(v) { QLV = v[0]; QDA = v[1]; } };
 window.addEventListener('error', e => { (window.__errors = window.__errors || []).push(String(e.message)); });
 requestAnimationFrame(frame);
 </script>

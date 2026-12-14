@@ -1,5 +1,5 @@
 # 🍍 SUMOS DE PIÑAS
-**La batalla por el último jugo** — juego de peleas 2D estilo Street Fighter, para 2 jugadores en un mismo teclado.
+**La batalla por el último jugo** — juego de peleas 2D estilo Street Fighter, para 2 jugadores en un mismo teclado, ahora en **pixel art de 16 bits** (estilo SNES / Street Fighter II).
 
 ▶ **Jugar:** https://laszloprime.github.io/sumos-de-pinas/
 
@@ -21,4 +21,4 @@ El Pesonator Terminator · El Peso Roca · The Baconator · El Toro Loco · El B
 La Fiambrera · El Ultramercado · El Templo Final del Jugo
 
 ## Para modificarlo
-Es un único `index.html` sin dependencias. Todo está dibujado en código (canvas). El plantel está en el array `ROSTER` y los escenarios en `STAGES`; para usar dibujos propios, un luchador puede llevar `sprite: {img, w, h}`.
+Todo se dibuja en código y se pixela: el juego se renderiza a 480x270, se reduce la paleta con tramado y se escala sin suavizado (escala entera cuando es posible). Es un único `index.html` sin dependencias. Todo está dibujado en código (canvas). El plantel está en el array `ROSTER` y los escenarios en `STAGES`; para usar dibujos propios, un luchador puede llevar `sprite: {img, w, h}`.
