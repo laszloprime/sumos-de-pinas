@@ -1,6 +1,6 @@
 /* Sumos de Piñas — service worker (PWA, actualizaciones automáticas) */
 'use strict';
-var VERSION = 'pwa-2';
+var VERSION = 'pwa-3';
 var PREFIX = 'sumos-2d-';
 var CACHE = PREFIX + VERSION;
 var SCOPE = new URL(self.registration.scope).pathname;

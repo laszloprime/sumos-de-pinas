@@ -8,10 +8,12 @@
   var css = ''
     + '#pwaVer{position:fixed;right:calc(6px + env(safe-area-inset-right,0px));bottom:calc(3px + env(safe-area-inset-bottom,0px));z-index:50;'
     + 'font:700 11px/1 "Trebuchet MS",Arial,sans-serif;color:rgba(255,255,255,.55);pointer-events:none;text-shadow:0 1px 2px #000;letter-spacing:.5px}'
-    + '#pwaToast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:10000;'
-    + 'background:#ffd23f;color:#2a0d12;border:3px solid #3a0e12;border-radius:999px;padding:9px 18px;font:900 15px/1.2 "Trebuchet MS",Arial,sans-serif;'
-    + 'box-shadow:0 4px 0 #3a0e12,0 6px 18px rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}'
-    + '#pwaToast:active{transform:translateX(-50%) translateY(2px)}';
+    + '#pwaToast{position:fixed;left:50%;top:calc(4px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:10000;'
+    + 'background:#ffd23f;color:#2a0d12;border:2px solid #3a0e12;border-radius:999px;padding:4px 10px;font:900 12px/1.2 "Trebuchet MS",Arial,sans-serif;max-width:70vw;white-space:nowrap;'
+    + 'box-shadow:0 2px 0 #3a0e12,0 3px 10px rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}'
+    + '#pwaToast:active{transform:translateX(-50%) translateY(2px)}'
+    + '#pwaToast.mini{padding:2px 7px;font-size:11px;opacity:.85}'
+    + '#pwaToast.hidden{display:none}';
   if (IS_3D) {
     // La interfaz 3D es HTML: la metemos dentro de las áreas seguras (los controles usan getBoundingClientRect, así que siguen bien)
     css += '#ui{top:env(safe-area-inset-top,0px)!important;right:env(safe-area-inset-right,0px)!important;'
@@ -37,17 +39,41 @@
     }
   });
 
-  // --- aviso "nueva actualización" ---
+  // --- aviso "nueva actualización": arriba al centro, chico; nunca durante una pelea; se achica solo a los ~6 s ---
+  var pending = false, toastEl = null, miniT = 0;
+  function screen() {
+    try {
+      if (IS_3D) return window.__game ? window.__game.state : 'loading';
+      return window.__game ? window.__game.scene : 'title';
+    } catch (_) { return 'title'; }
+  }
+  function allowed() {
+    var s = screen();
+    // solo en título, selección de luchador o resultado (la clásica muestra el resultado en 'match')
+    return s === 'title' || s === 'chars' || s === 'result' || s === 'ending' || (!IS_3D && s === 'match');
+  }
+  function place() {
+    if (!toastEl) return;
+    var ok = pending && allowed();
+    toastEl.classList.toggle('hidden', !ok);
+  }
   function toast() {
+    pending = true;
     ready(function () {
-      if (document.getElementById('pwaToast')) return;
-      var b = document.createElement('button'); b.id = 'pwaToast'; b.type = 'button';
-      b.textContent = '¡Nueva actualización! Tocá para recargar';
-      b.addEventListener('click', function () { location.reload(); });
-      b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-      document.body.appendChild(b);
+      if (!toastEl) {
+        var b = document.createElement('button'); b.id = 'pwaToast'; b.type = 'button';
+        b.textContent = '¡Nueva actualización! Tocá para recargar';
+        b.addEventListener('click', function (e) { e.stopPropagation(); location.reload(); });
+        b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        b.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+        document.body.appendChild(b);
+        toastEl = b;
+        miniT = setTimeout(function () { if (!toastEl) return; toastEl.classList.add('mini'); toastEl.textContent = '↻ Actualizar'; toastEl.setAttribute('aria-label', 'Nueva actualización: tocá para recargar'); }, 6000);
+      }
+      place();
     });
   }
+  setInterval(place, 400);
   window.__pwaToast = toast;
 
   // --- service worker ---
