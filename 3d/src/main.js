@@ -134,7 +134,7 @@ function makePortraits() {
     const m = menuModel(id); scene.add(m.root); m.root.position.set(0, 0, 0); poseSumo(m, { t: 0.3, facing: 1, state: 'idle' }, 1);
     m.root.rotation.y = 0.55; const s = m.C.scale; snapshot(320, 320);
     scene.background = new THREE.Color(CHARS[id].ui).multiplyScalar(0.35);
-    camera.position.set(2.5 * s, 4.8 * s, 12.5 * s); camera.lookAt(0, 3.6 * s, 0);
+    camera.position.set(1.2 * s, 5.2 * s, 19 * s); camera.lookAt(0, 4.8 * s, 0);
     renderer.render(scene, camera); PORTRAIT[id] = canvas.toDataURL('image/jpeg', 0.88); scene.remove(m.root);
   }
   scene.background = bg; G.S.group.visible = true;
@@ -209,6 +209,8 @@ const MV = {
   kickF: { s: 4, a: 24, e: 10, x0: 0.4, x1: 5.6, y0: -0.2, y1: 3.4, dmg: 2.6, base: 2.5, gr: 0.03, ang: 30, multi: 5, fin: { dmg: 4, base: 8, gr: 0.13, ang: 40 } },
   airF: { s: 3, a: 20, e: 8, x0: -1.5, x1: 4.8, y0: -1.2, y1: 3.0, dmg: 2.6, base: 2.5, gr: 0.03, ang: 30, multi: 5, air: true, fin: { dmg: 4, base: 7, gr: 0.12, ang: 45 } },
   air: { s: 5, a: 16, e: 8, x0: -2.6, x1: 2.8, y0: -1.8, y1: 2.0, dmg: 12, base: 7, gr: 0.12, ang: -72, meteor: true, air: true, heavy: true },
+  rollfwd: { s: 5, a: 14, e: 12, x0: -4.4, x1: 4.4, y0: -0.3, y1: 4.6, dmg: 8, base: 6, gr: 0.1, ang: 35, radial: true, roll: 'fwd' },
+  rollspin: { s: 6, a: 28, e: 12, x0: -5.2, x1: 5.2, y0: -0.3, y1: 4.6, dmg: 3, base: 3, gr: 0.04, ang: 40, radial: true, multi: 8, roll: 'spin' },
   up: { s: 2, a: 20, e: 0, x0: -3.4, x1: 3.4, y0: -0.5, y1: 6.2, dmg: 8, base: 6, gr: 0.1, ang: 80, air: true }
 };
 function spMove(C) { const s = C.special; return { s: s.kind === 'proj' ? 10 : 4, a: 999, e: 0, x0: s.slide ? 0 : 0.3, x1: s.slide ? 5.5 : 4.8, y0: s.slide ? -0.5 : 0.3, y1: s.slide ? 2.6 : 5.4, dmg: s.dmg, base: s.base, gr: s.growth, ang: s.kind === 'leap' ? 55 : 36, heavy: true, sp: s }; }
@@ -220,7 +222,7 @@ function makeFighter(id, p, x, cpu) {
   const rev = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.4, 32), new THREE.MeshStandardMaterial({ color: PCOL[p], emissive: PCOL[p], emissiveIntensity: 1.5, transparent: true, opacity: 0.8 })); rev.visible = false; scene.add(rev);
   return { id, C, m, p, tag, ring, rev, x, y: 0, vx: 0, vy: 0, face: x < 0 ? 1 : -1, ground: true, plat: null, jumps: 1, pct: 0, shownPct: 0, stocks: 3, state: 'idle', act: null, af: 0, lag: 0, hitstun: 0, launch: 0, shield: 1, broken: 0, inv: 0, cpu: cpu === false ? null : cpu, upUsed: false, airSp: false, helpless: false, dead: false, out: false, respawn: 0, revive: 0, inp: {}, prev: {}, flash: 0, impact: 0, sc: C.scale, cool: 0, drop: 0, hitSet: null, face2: 'idle', faceT: 0, animT: Math.random() * 5, ai: null, kos: 0 };
 }
-const HW = f => 2.5 * f.sc, HH = f => 5.6 * f.sc;
+const HW = f => 3.15 * f.sc, HH = f => 5.6 * f.sc;
 function removeFighter(f) { scene.remove(f.m.root, f.tag, f.ring, f.rev); }
 
 function startAct(f, mv, name) { f.act = mv; f.actName = name; f.af = 0; f.hitSet = new Set(); }
@@ -257,6 +259,7 @@ function hit(att, def, mv, dirx) {
   spark(hx, hy, kb > 50, kb > 70 ? 0xff6a3a : 0xffe08a); sfx(mv.heavy || kb > 50 ? 'heavy' : 'hit', Math.min(1.4, 0.6 + kb / 80));
   att.face2 = 'shout'; att.faceT = 0.3;
   if (mv.sp && mv.sp.heal) { att.pct = Math.max(0, att.pct - mv.sp.heal); spark(att.x, att.y + 6 * att.sc, false, 0x7dff7a); }
+  if (att.act && att.act.sp && att.act.sp.kind === 'cannon') { att.rollDir = -(att.rollDir || att.face); att.face = att.rollDir; att.hitSet.clear(); att.x += att.rollDir * 2.5; }
   if (att.act && att.act.sp && att.act.sp.kind === 'dash') { att.vx *= 0.25; att.af = Math.max(att.af, (att.act.sp.frames || 24) - 6); }
   return true;
 }
@@ -293,8 +296,8 @@ function updFighter(f, dt) {
     else {
       if (dir) f.face = dir;
       if (pr('special')) { if (I.up) upSpecial(f, dir); else special(f); }
-      else if (pr('punch')) startAct(f, MV.punch, 'punch');
-      else if (pr('kick')) startAct(f, f.C.multiKick ? MV.kickF : MV.kick, 'kick');
+      else if (pr('punch')) f.C.roller ? startAct(f, MV.rollfwd, 'rollfwd') : startAct(f, MV.punch, 'punch');
+      else if (pr('kick')) f.C.roller ? startAct(f, MV.rollspin, 'rollspin') : startAct(f, f.C.multiKick ? MV.kickF : MV.kick, 'kick');
       if (!f.act) { const w = WALK * (1.15 - 0.15 * f.C.weight); const tv = dir * w; f.vx += Math.sign(tv - f.vx) * Math.min(Math.abs(tv - f.vx), 90 * dt); f.state = Math.abs(f.vx) > 1 ? 'walk' : 'idle'; }
     }
     physics(f, dt, true);
@@ -303,8 +306,8 @@ function updFighter(f, dt) {
     if (!f.helpless) {
       if (pr('jump') && f.jumps > 0) { f.vy = DJUMP; f.jumps = 0; if (dir) { f.vx = dir * AIRMAX; f.face = dir; } puff(f.x, f.y, 3); sfx('jump'); }
       if (pr('special')) { if (I.up && !f.upUsed) upSpecial(f, dir); else if (!I.up && !f.airSp) { if (dir) f.face = dir; f.airSp = true; special(f); } }
-      else if (pr('kick')) startAct(f, f.C.multiKick ? MV.airF : MV.air, f.C.multiKick ? 'airkick' : 'air');
-      else if (pr('punch')) { if (dir) f.face = dir; startAct(f, MV.apunch, 'apunch'); }
+      else if (pr('kick')) f.C.roller ? startAct(f, MV.rollspin, 'rollspin') : startAct(f, f.C.multiKick ? MV.airF : MV.air, f.C.multiKick ? 'airkick' : 'air');
+      else if (pr('punch')) { if (dir) f.face = dir; f.C.roller ? startAct(f, MV.rollfwd, 'rollfwd') : startAct(f, MV.apunch, 'apunch'); }
     }
     if (I.down && f.vy < 8) f.ff = true;
     f.state = f.helpless ? 'helpless' : 'air';
@@ -325,6 +328,14 @@ function runAct(f, dt, dir, pr) {
   if (mv.sp) { const s = mv.sp;
     if (s.kind === 'dash') { const N = s.frames || 24; f.state = s.slide ? 'slide' : 'dash'; f.vx = af < N - 6 ? f.face * s.speed : f.vx * 0.85; if (!f.ground) f.vy = Math.max(f.vy, -6); if (af > 3 && af < N - 4) hitboxCheck(f, mv); if (af % 4 === 0 && f.ground) puff(f.x - f.face * 2, f.y, 1, s.slide ? 0xffd7a8 : 0xffffff);
       if (af >= N) { f.act = null; f.lag = 6; } physics(f, dt, f.ground); if (!f.ground && af >= N) { f.lag = 0; } return; }
+    if (s.kind === 'cannon') { const N = 120; f.state = af <= 10 ? 'rollend' : 'cannon'; f.k = af <= 10 ? af / 10 : Math.min(1, (af - N) / 16 + 0.0);
+      if (af <= 10) { f.vx = 0; f.rollDir = f.face; }
+      else if (af <= N) { if (!f.rollDir) f.rollDir = f.face; f.vx = f.rollDir * (s.speed || 26);
+        const mn = G.S.main; if (f.ground && ((f.x < mn.x0 + 2.5 && f.rollDir < 0) || (f.x > mn.x1 - 2.5 && f.rollDir > 0))) { f.rollDir *= -1; f.face = f.rollDir; f.hitSet.clear(); puff(f.x, f.y + 2, 5); G.shake = Math.max(G.shake, 0.4); }
+        if (af % 10 === 0) f.hitSet.clear(); if (af > 12) hitboxCheck(f, { ...mv, x0: -4.6, x1: 4.6, y0: -0.3, y1: 4.8, radial: true }); if (af % 4 === 0 && f.ground) puff(f.x - f.rollDir * 2.5, f.y, 1, 0xffd0a0); }
+      else { f.vx *= 0.8; f.state = 'rollend'; f.k = Math.min(1, (af - N) / 16); }
+      if (af >= N + 16) { f.act = null; f.rollDir = 0; }
+      physics(f, dt, f.ground); if (!f.ground && af > 10 && af <= N) { /* en el aire sigue */ } return; }
     if (s.kind === 'leap') { f.state = 'leap'; if (s.slam && f.vy < 0 && af > 8) f.vy = -60; if (af > 3) hitboxCheck(f, mv); if (dir && !s.slam) f.vx += dir * 10 * dt; physics(f, dt, false); if (af > 160) f.act = null; return; }
     if (s.kind === 'frenzy') { f.state = 'frenzy'; f.vx *= 0.8; const N = s.frames; if (af % 5 === 0) { f.hitSet.clear(); if (f.ground) { puff(f.x + (af % 10 ? 2 : -2), f.y, 1); G.shake = Math.max(G.shake, 0.25); } } const fin = af > N - 6; hitboxCheck(f, fin ? { ...mv, x0: -4.8, x1: 4.8, y0: -0.5, y1: 3.6, radial: true, dmg: 6, base: 9, gr: 0.15, ang: 50 } : { ...mv, x0: -4.6, x1: 4.6, y0: -0.5, y1: 3.4, radial: true, ang: 25 }); physics(f, dt, f.ground); if (af >= N) { f.act = null; f.lag = 8; } return; }
     if (s.kind === 'proj') { f.state = 'throw'; f.k = Math.min(1, af / 26); if (af === 10) { spawnBurger(f, s.bottle); f.cool = 0.9; } if (af >= 26) f.act = null; physics(f, dt, f.ground); return; }
@@ -335,7 +346,7 @@ function runAct(f, dt, dir, pr) {
   if (af > mv.s && af <= mv.s + mv.a) hitboxCheck(f, mv.fin && af > mv.s + mv.a - mv.multi ? { ...mv, ...mv.fin } : mv);
   if (mv === MV.air && af > mv.s) f.vy = Math.min(f.vy, -48);
   if (mv.air) { if (dir && f.vx * dir < AIRMAX) f.vx += dir * AIRACC * 0.6 * dt; physics(f, dt, false); if (mv === MV.air && af >= tot && !f.ground) { f.act = null; } }
-  else { f.vx *= Math.pow(0.002, dt); physics(f, dt, true); }
+  else { if (mv.roll === 'fwd') { f.state = 'rollfwd'; if (af > mv.s && af <= mv.s + mv.a) f.vx = f.face * 16; } else if (mv.roll === 'spin') { f.state = 'rollspin'; f.vx *= 0.5; } else f.vx *= Math.pow(0.002, dt); physics(f, dt, f.ground); }
   if (af >= tot) f.act = null;
 }
 function physics(f, dt, grounded) {
@@ -415,7 +426,7 @@ function updCamera(dt, mode) {
   if (mode === 'fight' && G.F.length) {
     const live = G.F.filter(f => !f.dead); const xs = live.map(f => f.x), ys = live.map(f => f.y + 3 * f.sc);
     if (live.length) { const minx = Math.min(...xs) - 6, maxx = Math.max(...xs) + 6, miny = Math.min(...ys) - 3, maxy = Math.max(...ys) + 4; const cx = (minx + maxx) / 2, cy = (miny + maxy) / 2;
-      const w = Math.max(maxx - minx, (maxy - miny) * camera.aspect) + 10; const dist = Math.max(46, Math.min(115, w / (2 * Math.tan(THREE.MathUtils.degToRad(18)) * camera.aspect)));
+      const w = Math.max(maxx - minx, (maxy - miny) * camera.aspect) + 10; const dist = Math.max(36, Math.min(115, w / (2 * Math.tan(THREE.MathUtils.degToRad(18)) * camera.aspect)));
       tx = Math.max(-30, Math.min(30, cx * 0.85)); ty = Math.max(4, Math.min(30, cy + 4)); tz = dist; lx = tx; ly = ty - 3; }
   } else if (mode === 'title') { const t = G.t; tx = Math.sin(t * 0.15) * 14; ty = 12; tz = 52 + Math.sin(t * 0.1) * 4; lx = 0; ly = 9; }
   else if (mode === 'select') { tx = 0; ty = 11; tz = 44; lx = 0; ly = 9; }
@@ -449,7 +460,7 @@ function animMenu(dt) { for (const m of menuActors) { const st = m.menuState ===
 function buildChars() {
   const grid = $('grid'); grid.innerHTML = '';
   ROSTER_IDS.forEach((id, i) => { const C = CHARS[id], d = document.createElement('div'); d.className = 'card'; d.dataset.i = i;
-    d.innerHTML = '<img src="' + PORTRAIT[id] + '"><div class="nm" style="color:' + C.ui + '">' + C.name.toUpperCase() + '</div>' + (C.strongest ? '<div class="tag">★ EL MÁS FUERTE</div>' : '');
+    d.innerHTML = '<img src="' + PORTRAIT[id] + '"><div class="nm" style="color:' + C.ui + '">' + C.name.toUpperCase() + '</div>';
     d.addEventListener('click', () => { audio(); const p = G.mode === 'multi' && G.sel.lock[0] ? 1 : 0; G.sel.cur[p] = i; menuAction(p, 'ok'); }); grid.appendChild(d); });
 }
 function renderChars() {
@@ -502,7 +513,7 @@ function arcadeLadder() {
   const A = G.arc, rid = A.rivals[A.idx], C = CHARS[rid], boss = A.idx === 2; G.state = 'ladder'; clearFight(); useStage(A.idx); setupMenuStage('none');
   const row = A.rivals.map((r, i) => '<img src="' + PORTRAIT[r] + '" class="' + (i < A.idx ? 'done' : i === A.idx ? 'now' : '') + '">').join('');
   $('ladder').innerHTML = '<h1>COMBATE ' + (A.idx + 1) + ' / 3 · ' + STAGES[A.idx].name.toUpperCase() + '</h1>' + (boss ? '<h2 style="color:#ff3b3b">¡JEFE FINAL!</h2>' : '<h2>&nbsp;</h2>') +
-    '<div class="vs"><img src="' + PORTRAIT[A.pid] + '"><div class="vsT">VS</div><img src="' + PORTRAIT[rid] + '"></div><h2 style="color:' + C.ui + '">' + C.name.toUpperCase() + '</h2><p class="hint">«' + C.shout + '»' + (C.strongest ? ' — ★ EL MÁS FUERTE DE TODOS' : '') + '</p><div class="row">' + row + '</div><p class="hint">ENTER / F / toca para empezar</p>';
+    '<div class="vs"><img src="' + PORTRAIT[A.pid] + '"><div class="vsT">VS</div><img src="' + PORTRAIT[rid] + '"></div><h2 style="color:' + C.ui + '">' + C.name.toUpperCase() + '</h2><p class="hint">«' + C.shout + '»' + '</p><div class="row">' + row + '</div><p class="hint">ENTER / F / toca para empezar</p>';
   $('ladder').onclick = () => menuAction(0, 'ok');
   show('ladder'); G.ladderTO = setTimeout(() => { if (G.state === 'ladder') arcadeFight(); }, 3800);
 }
@@ -548,7 +559,7 @@ function poseFighters(dt) {
   for (const f of G.F) { if (f.dead) continue; if (f.C.drunk && Math.random() < dt * 0.45) { const sp = fxSprite(hicTex, f.x + f.face * 2, f.y + 7 * f.sc, 2, 3, 0xffffff, 1.4, false, f.face * 1.5, 3, 1.1); G.fx[G.fx.length - 1].ax = 2; } const m = f.m; m.root.position.set(f.x, f.y, 0);
     const blink = f.inv > 0 && f.revive <= 0 && Math.floor(G.t * 20) % 2 === 0;
     m.root.visible = !blink || G.phase === 'win';
-    poseSumo(m, { t: f.animT, facing: f.face, state: f.state, k: f.k || 0, vy: f.vy, vx: f.vx, impact: f.impact, flash: f.flash, mouseOut: f.mouseOut > 0, face: f.face2, shield: f.state === 'shield' ? Math.max(0.15, f.shield) : 0, color: PCOL[f.p] }, dt);
+    poseSumo(m, { t: f.animT, facing: f.face, state: f.state, k: f.k || 0, vy: f.vy, vx: f.vx, impact: f.impact, flash: f.flash, mouseOut: f.mouseOut > 0, face: f.face2, shield: f.state === 'shield' ? Math.max(0.15, f.shield) : 0, color: PCOL[f.p], rolldir: (f.rollDir || f.face) * f.face, rt: f.af / 60 }, dt);
     f.tag.position.set(f.x, f.y + 7.6 * f.sc, 0); f.tag.visible = G.phase !== 'win';
     let gy = -1e9; for (const pl of G.S.allPlats) if (f.x >= pl.x0 - 0.6 && f.x <= pl.x1 + 0.6 && pl.y <= f.y + 0.01 && pl.y > gy) gy = pl.y;
     f.ring.visible = gy > -1e8 && G.phase !== 'win'; f.ring.position.set(f.x, gy + 0.06, 0); const hgt = f.y - gy; f.ring.material.opacity = Math.max(0.1, 0.55 - hgt * 0.02);
@@ -575,7 +586,7 @@ function showContinue() {
 }
 function showEnding() {
   G.state = 'ending'; const A = G.arc, C = CHARS[A.pid];
-  $('result').innerHTML = '<h1>¡EL ÚLTIMO JUGO ES TUYO!</h1><h2 style="color:' + C.ui + '">' + C.name.toUpperCase() + ' CAMPEÓN DEL TEMPLO</h2><p>Has vencido a todos los sumos' + (A.pid !== 'obesinator' ? ', incluido EL OBESINATOR TERMINATOR, el más fuerte de todos' : '') + '.<br>Continúes usados: ' + A.continues + '</p><div class="btn play" id="eOk">MENÚ</div>';
+  $('result').innerHTML = '<h1>¡EL ÚLTIMO JUGO ES TUYO!</h1><h2 style="color:' + C.ui + '">' + C.name.toUpperCase() + ' CAMPEÓN DEL TEMPLO</h2><p>Has vencido a todos los sumos' + (A.pid !== 'obesinator' ? ', incluido EL OBESINATOR TERMINATOR' : '') + '.<br>Continúes usados: ' + A.continues + '</p><div class="btn play" id="eOk">MENÚ</div>';
   $('result').style.top = '6vh'; show('result'); $('eOk').onclick = () => goTitle(); G.arc = null;
 }
 

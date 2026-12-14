@@ -20,6 +20,10 @@ function startMove(f, which) {
   let m;
   if (which === 'special2') { m = Object.assign({ id: 'special' }, f.ch.special2); f.cool = COOL * 0.6; if (f.ch.id === 'sudor') f.mouseOut = 90; }
   else if (which === 'special') { m = Object.assign({ id: 'special' }, f.ch.special); f.cool = COOL; popText(f.x, f.y - 235, f.ch.shout, '#fff'); }
+  else if (f.ch.roller) { // El Panzaliento rueda en vez de pegar
+    if (which === 'punch') m = { id: 'punch', kind: 'rollfwd', startup: 5, active: 12, recovery: 12, dmg: 8, kb: 8, stun: 17, hs: 4, shake: 4, speed: 7 };
+    else m = { id: 'kick', kind: 'rollspin', startup: 6, active: 26, recovery: 14, dmg: 4, kb: 5, stun: 14, hs: 3, shake: 3, multi: 9 };
+  }
   else { m = Object.assign({ id: which, kind: 'normal' }, MOVES[which]); if (which === 'kick' && f.ch.multiKick) Object.assign(m, { active: 20, multi: 5, dmg: 4, kb: 4, stun: 14, recovery: 12 }); if (which === 'punch' && f.ch.bellyBump) Object.assign(m, { reach: 70, y0: -150, y1: -40, kb: 8 }); }
   f.state = 'attack'; f.move = m; f.mf = 0; f.hitDone = false; f.landT = -1; f.crouch = false; f.blocking = false;
   if (m.kind !== 'leap' && !isAir(f)) f.vx = 0;
@@ -68,6 +72,20 @@ function stepAttack(f) {
     else if (f.mf <= m.startup + m.active) { f.vx = f.facing * m.speed; if (T % 2 === 0) puff(f.x - f.facing * 40, f.y - (m.slide ? 10 : 30), m.fx, 1); }
     else f.vx *= 0.7;
     if (f.mf >= m.startup + m.active + m.recovery) endMove(f);
+  } else if (m.kind === 'rollfwd') {
+    if (f.mf <= m.startup) f.vx = -f.facing * 1.5; else if (f.mf <= m.startup + m.active) { f.vx = f.facing * m.speed; if (T % 3 === 0) puff(f.x - f.facing * 40, f.y - 6, '#d8b48a', 1); } else f.vx *= 0.7;
+    if (f.mf >= m.startup + m.active + m.recovery) endMove(f);
+  } else if (m.kind === 'rollspin') {
+    f.vx = 0; if (f.mf > m.startup && f.mf <= m.startup + m.active && f.mf % 6 === 0) puff(f.x + (f.mf % 12 ? 50 : -50), f.y - 6, '#d8b48a', 1);
+    if (f.mf >= m.startup + m.active + m.recovery) endMove(f);
+  } else if (m.kind === 'cannon') {
+    if (f.mf <= m.startup) { f.vx = 0; f.rollDir = f.facing; }
+    else if (f.mf <= m.startup + m.active) {
+      if (!f.rollDir) f.rollDir = f.facing;
+      f.vx = f.rollDir * m.speed; if (T % 2 === 0) puff(f.x - f.rollDir * 50, f.y - 10, m.fx, 1);
+      if ((f.x <= WALL_L + 1 && f.rollDir < 0) || (f.x >= WALL_R - 1 && f.rollDir > 0)) { f.rollDir *= -1; f.facing = f.rollDir; f.hitDone = false; FX.shake = Math.max(FX.shake, 5); puff(f.x, f.y - 40, '#ffffff', 5); }
+    } else f.vx *= 0.75;
+    if (f.mf >= m.startup + m.active + m.recovery) { f.rollDir = 0; endMove(f); }
   } else if (m.kind === 'leap') {
     if (f.mf === m.startup) { f.vy = -m.vy; f.vx = f.facing * m.vx; }
     if (f.mf > m.startup + 2 && f.y >= GROUND && f.vy >= 0 && f.landT < 0) { f.landT = 0; f.vx = 0; FX.shake = Math.max(FX.shake, m.slam ? 10 : 5); puff(f.x, f.y - 4, m.fx, 8); }
@@ -82,6 +100,9 @@ function hitboxOf(f) {
   if (f.state !== 'attack' || f.hitDone) return null;
   const m = f.move, d = f.facing; let x0, x1, y0, y1;
   if (m.kind === 'normal') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x + d * 20; x1 = f.x + d * (20 + m.reach); y0 = f.y + m.y0; y1 = f.y + m.y1; }
+  else if (m.kind === 'rollfwd') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x - 80; x1 = f.x + 80; y0 = f.y - 150; y1 = f.y; }
+  else if (m.kind === 'rollspin') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x - 105; x1 = f.x + 105; y0 = f.y - 140; y1 = f.y; }
+  else if (m.kind === 'cannon') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x - 85; x1 = f.x + 85; y0 = f.y - 150; y1 = f.y; }
   else if (m.kind === 'dash') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x + d * 10; x1 = f.x + d * 100; y0 = f.y - 150; y1 = f.y - 15; }
   else if (m.kind === 'leap') {
     if (f.landT >= 0) { if (!m.slam || f.landT > 4) return null; x0 = f.x - 150; x1 = f.x + 150; y0 = f.y - 45; y1 = f.y; }
@@ -110,7 +131,9 @@ function applyHit(att, def, hb, dir) {
     M.hitstop = hb.hs; FX.shake = Math.max(FX.shake, hb.shake); spark(def.x - dir * 30, hy, false, hb.big);
     if ((dir > 0 && def.x > WALL_R - 80) || (dir < 0 && def.x < WALL_L + 80)) att.kx = -dir * hb.kb * 0.7; // empuje en la esquina
   }
-  if (att.state === 'attack' && att.move && att.move.kind === 'dash') att.mf = Math.max(att.mf, att.move.startup + att.move.active);
+  if (att.state === 'attack' && att.move && att.move.kind === 'cannon') { att.rollDir = -(att.rollDir || att.facing); att.facing = att.rollDir; att.hitDone = false; att.mf = Math.min(att.mf, att.move.startup + att.move.active - 20); att.x += att.rollDir * 30; } // rebota contra el rival
+  else if (att.state === 'attack' && att.move && (att.move.kind === 'rollspin')) { /* sigue girando */ }
+  else if (att.state === 'attack' && att.move && att.move.kind === 'dash') att.mf = Math.max(att.mf, att.move.startup + att.move.active);
   if (def.hp <= 0) { def.hp = 0; def.state = 'ko'; def.koT = 0; def.vy = -9; def.kx = dir * 9; def.blocking = false; M.hitstop = Math.max(M.hitstop, 10); FX.shake = 14; }
 }
 function resolveHits() {

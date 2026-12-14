@@ -19,7 +19,6 @@ function drawChars(c) {
     rrect(c, x + 3, y, cw - 6, chh, 12, 'rgba(20,8,50,0.85)', ch.ui, 3);
     c.save(); c.beginPath(); c.roundRect(x + 3, y, cw - 6, chh, 12); c.clip(); previewFighter(c, ch, x + cw / 2 - 2, y + 84, 0.34, 1, false); c.restore();
     fitText(c, ch.short, x + cw / 2, y + 95, cw - 10, 12, '#fff', 'center');
-    if (ch.strongest) { star(c, x + cw / 2, y + 12, 9, 4, 5, '#ffd23f', '#7a1010', -Math.PI / 2); }
     for (let p = 0; p < (mode === 'arcade' ? 1 : 2); p++) if (sel.cur[p] === i) {
       const col = p ? '#4da6ff' : '#ff4d4d'; const pulse = sel.done[p] ? 0 : Math.sin(T * 0.2) * 2;
       c.save(); c.lineWidth = 5; c.strokeStyle = col; c.strokeRect(x + 1 - pulse - p * 3, y - 2 - pulse - p * 3, cw - 2 + pulse * 2 + p * 6, chh + 4 + pulse * 2 + p * 6); c.restore();
@@ -34,7 +33,7 @@ function drawChars(c) {
     text(c, p ? 'JUGADOR 2' : 'JUGADOR 1', cx, 112, 16, col, 'center');
     previewFighter(c, ch, cx, 340, 0.9, p ? -1 : 1, p === 1 && sel.cur[0] === sel.cur[1], T);
     fitText(c, ch.name, cx, 372, 208, 21, '#fff', 'center', '#000');
-    fitText(c, ch.strongest ? '★ EL MÁS FUERTE ★' : ch.tag, cx, 394, 208, 14, ch.strongest ? '#ff6a5a' : '#d8ccff', 'center', ch.strongest ? '#14061f' : undefined);
+    fitText(c, ch.tag, cx, 394, 208, 14, '#d8ccff', 'center');
     fitText(c, 'Especial: ' + ch.special.name, cx, 410, 208, 13, '#ffd23f', 'center');
   }
   text(c, mode === 'arcade' ? 'MODO NORMAL · elige tu luchador (A/D/W/S · F confirmar · G cancelar · o toca)' : 'J1: A/D/W/S elegir · F confirmar · G cancelar        J2: flechas elegir · K confirmar · L cancelar', W / 2, 475, 15, '#fff', 'center');

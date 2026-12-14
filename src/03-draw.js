@@ -45,6 +45,14 @@ function poseOf(f) {
   }
   if (f.ch.multiKick && st === 'attack' && m && (m.id === 'kick' || m.kind === 'frenzy') && f.mf > m.startup) { const s = Math.sin(t * 1.3); P.fF = [44 + s * 30, -30 - Math.abs(s) * 34]; P.fB = [-20 - s * 24, -Math.max(0, -s) * 40]; P.dy = -Math.abs(Math.sin(t * 0.65)) * 14; P.hF = [60, -170]; P.hB = [-40, -170]; P.face = 'shout'; }
   if (f.ch.bellyBump && st === 'attack' && m && m.id === 'punch') { const k = f.mf, e = k <= m.startup ? 0 : k <= m.startup + m.active ? 1 : Math.max(0, 1 - (k - m.startup - m.active) / m.recovery); P.bellyS = 1 + 0.28 * e; P.lean = -0.12 * e; P.hF = [40, -120]; }
+  if (f.ch.roller && st === 'attack' && m && (m.kind === 'rollfwd' || m.kind === 'rollspin' || m.kind === 'cannon')) {
+    const act = f.mf > m.startup && f.mf <= m.startup + m.active;
+    if (act || f.mf > m.startup + m.active && f.mf < m.startup + m.active + m.recovery * 0.6) {
+      const dir = m.kind === 'cannon' ? (f.rollDir || f.facing) * f.facing : 1;
+      P.ball = true; P.rot = f.mf * (m.kind === 'rollspin' ? 0.55 : 0.38) * dir; P.dy = -78; P.lean = 0;
+      P.hF = [22, -104]; P.hB = [-22, -104]; P.fF = [16, -62]; P.fB = [-16, -62];
+    } else { P.drop = 22; P.lean = 0.25; P.hF = [30, -90]; P.hB = [-30, -90]; } // se agacha para hacerse bolita
+  }
   if (f.ch.roll && st === 'attack' && m && m.kind === 'dash' && f.mf > m.startup && f.mf <= m.startup + m.active) { P.rot = (f.mf * 0.45) % TAU; P.dy = -60; }
   if (f.ch.drunk && (st === 'idle')) { P.lean += Math.sin(t * 0.045) * 0.12; P.jig += Math.sin(t * 0.03) * 6; }
   if (f.ch.id === 'matambre' && P.face === 'norm') P.face = 'shout';
@@ -72,7 +80,7 @@ function drawFighter(c, f) {
   if (f.tint) c.filter = 'hue-rotate(70deg) saturate(1.2)';
   if (f.flash > 0 && (f.flash & 2)) c.filter = (f.tint ? 'hue-rotate(70deg) ' : '') + 'brightness(1.8)';
   c.translate(P.jig, P.dy);
-  if (P.rot) c.rotate(P.rot);
+  if (P.rot && P.ball) { c.translate(0, -92); c.rotate(P.rot); c.translate(0, 92); } else if (P.rot) c.rotate(P.rot);
   c.scale(P.sx, P.sy);
   c.translate(0, -80); c.rotate(P.lean); c.translate(0, 80);
 

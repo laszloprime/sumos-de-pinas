@@ -88,7 +88,7 @@ function makeLeg(mat, footMat) { const l = new THREE.Group(); l.add(at(sph(0.85,
 
 // ---------- Los seis luchadores ----------
 export const CHARS = {
-  obesinator: { name: 'EL OBESINATOR TERMINATOR', short: 'OBESINATOR', tag: 'Sumo cíborg del futuro · ★ EL MÁS FUERTE', ui: '#e53935', scale: 1.2, weight: 1.3, power: 1.25, strongest: true,
+  obesinator: { name: 'EL OBESINATOR TERMINATOR', short: 'OBESINATOR', tag: 'Sumo cíborg del futuro', ui: '#e53935', scale: 1.2, weight: 1.3, power: 1.25, strongest: true,
     skin: 0xc68b69, prof: [[2.05, 0], [2.55, 0.08], [2.85, 0.22], [2.8, 0.38], [2.65, 0.52], [2.85, 0.64], [2.7, 0.78], [1.6, 0.91], [0.95, 1]], belly: 1, chest: 1.1, wx: 1.25, wz: 0.95,
     special: { name: 'Panzazo Cohete', kind: 'dash', dmg: 19, base: 9, growth: 0.2, speed: 26, frames: 24, fx: 0xff6a1a }, shout: '¡VOLVERÉ… A APLASTARTE!' },
   roca: { name: 'El Peso Roca', short: 'PESO ROCA', tag: 'Sumo luchador mexicano', ui: '#e91e8c', scale: 1.05, weight: 1.05, power: 1,
@@ -115,9 +115,9 @@ export const CHARS = {
   matambre: { name: 'El Matambre, el que se mata de hambre', short: 'MATAMBRE', tag: 'Siempre muerto de hambre · rápido y ligero', ui: '#c0392b', scale: 1.0, weight: 0.9, power: 1, hungry: true,
     skin: 0xc98a6a, prof: [[1.95, 0], [2.45, 0.1], [2.7, 0.26], [2.68, 0.42], [2.55, 0.56], [2.5, 0.66], [2.3, 0.78], [1.45, 0.9], [0.88, 1]], belly: 1.0, chest: 0.8, wx: 1.12, wz: 0.98,
     special: { name: 'Mordisco Hambriento', kind: 'dash', bite: true, heal: 6, dmg: 11, base: 7, growth: 0.13, speed: 30, frames: 18, fx: 0xc0392b }, shout: '¡TENGO HAMBREEE!' },
-  panzaliento: { name: 'El Panzaliento', short: 'PANZALIENTO', tag: 'La panza más salida del mundo · panzazos', ui: '#ff8c42', scale: 1.1, weight: 1.25, power: 1.12, bellyBump: true,
+  panzaliento: { name: 'El Panzaliento', short: 'PANZALIENTO', tag: 'La panza más salida del mundo · rueda', ui: '#ff8c42', scale: 1.1, weight: 1.25, power: 1.12, roller: true,
     skin: 0xe0a47c, prof: [[2.2, 0], [2.85, 0.08], [3.15, 0.2], [3.1, 0.34], [2.75, 0.48], [2.35, 0.62], [2.2, 0.76], [1.45, 0.9], [0.9, 1]], belly: 3.2, chest: 0.4, wx: 1.22, wz: 1.18, armS: 0.62, bellyMul: 1.25,
-    special: { name: 'Cañonazo de Panza', kind: 'dash', roll: true, dmg: 17, base: 10, growth: 0.18, speed: 24, frames: 30, fx: 0xff8c42 }, shout: '¡PANZAZO!' },
+    special: { name: 'Cañonazo de Panza', kind: 'cannon', dmg: 17, base: 10, growth: 0.18, speed: 24, frames: 30, fx: 0xff8c42 }, shout: '¡PANZAZO!' },
   borrachon: { name: 'El Lanzador Borrachón', short: 'BORRACHÓN', tag: 'Tambaleante · aplasta con un SLAM brutal', ui: '#8e44ad', scale: 1.08, weight: 1.15, power: 1.05, drunk: true,
     skin: 0xe8a68a, prof: [[2.05, 0], [2.6, 0.1], [2.9, 0.25], [2.85, 0.4], [2.65, 0.54], [2.65, 0.66], [2.45, 0.78], [1.5, 0.9], [0.92, 1]], belly: 1.15, chest: 0.9, wx: 1.2, wz: 1.0,
     special: { name: 'Slam Aplastador', kind: 'leap', slam: true, wave: 13, dmg: 20, base: 10, growth: 0.19, vx: 9, vy: 34, fx: 0x8e44ad }, bottle: { name: 'Botellazo', dmg: 8, base: 5, growth: 0.1, speed: 18 }, shout: '¡HIC! ¡TE APLASTO!' },
@@ -315,6 +315,15 @@ export function makeSumo(id) {
     const cheese = mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 3), new THREE.MeshPhysicalMaterial({ color: 0xffc22a, roughness: 0.4, clearcoat: 0.3 })); cheese.rotation.x = Math.PI / 2; cheese.position.set(0.05, 0.4, 0.55); mouse.add(cheese);
     mouse.position.set(-sx * 0.9, shY + 0.55, 0.2); mouse.scale.setScalar(1.3); inner.add(mouse); parts.mouse = mouse;
   }
+  // cabeza bien visible: más grande y apoyada arriba del cuerpo, por encima de la papada
+  {
+    const hs = C.kid ? 2.05 : 1.85; head.scale.setScalar(hs);
+    head.position.y = topY + (C.kid ? 1.25 : 1.05);
+    head.position.z = id === 'budin' ? 0.75 : 0.35;
+    const fc = head.userData.face;
+    // rasgos más marcados para que se lean a distancia
+    if (fc) { for (const e of fc.eyes) e.scale.setScalar(1.35); if (fc.mouth) { fc.mouth.scale.set(1.5, 1.6, 1.2); } }
+  }
   // vaso de jugo (para beber al ganar)
   const glass = new THREE.Group();
   glass.add(mesh(new THREE.CylinderGeometry(0.3, 0.25, 0.7, 20, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.35, side: THREE.DoubleSide })));
@@ -357,6 +366,11 @@ export function poseSumo(m, P, dt) {
   else if (st === 'land') { bodyY -= 0.45 * (1 - k); aF[2] = -0.9; aB[2] = 0.9; }
   else if (st === 'win') { const b = Math.abs(Math.sin(t * 4)); bodyY += b * 0.6; aF = [-2.9, 0, -0.5]; aB = [-2.9, 0, 0.5]; }
   else if (st === 'drink') { aF = [-2.3, 0, 0.35]; lean = -0.25 + Math.sin(t * 2) * 0.04; aB[2] = 0.7; }
+  if (C.roller && (st === 'rollfwd' || st === 'rollspin' || st === 'cannon' || st === 'rollend')) {
+    const dir = P.rolldir || 1;
+    if (st === 'rollend') { bodyY -= 0.9 * (1 - k); lean = 0.3 * (1 - k); }
+    else { bodyY = 2.2; lean = 0; roll = 0; spin = 0; m.body.rotation.z = -(P.rt ?? t) * (st === 'rollspin' ? 22 : 15) * dir; aF = [0.2, 0, -0.15]; aB = [0.2, 0, 0.15]; lF = 0.9; lB = 0.9; m.inner.scale.set(0.95, 0.95, 0.95); }
+  } else if (m.body.rotation.z && st !== 'tumble') { m.body.rotation.z = lerp(m.body.rotation.z, roll, 0.3); }
   if (C.bellyBump && (st === 'punch' || st === 'kick')) { const e = st === 'punch' ? (k < 0.3 ? k / 0.3 : 1 - (k - 0.3) / 0.7) : (k < 0.45 ? k / 0.45 : Math.max(0, 1 - (k - 0.45) * 3)); lean = -0.35 * e; aF = [0.4 * e, 0, -0.9]; aB = [0.4 * e, 0, 0.9]; bodyY += st === 'kick' ? e * 0.8 : 0; m.torso.scale.z *= 1 + 0.18 * e; lF = 0; lFz = 0; }
   if (C.multiKick && (st === 'kick' || st === 'frenzy' || st === 'airkick')) { const ph = t * 38; lF = Math.max(0, Math.sin(ph)) * 1.5; lB = Math.max(0, -Math.sin(ph)) * 1.5; lFz = Math.abs(Math.sin(ph)) * 0.6; roll = Math.sin(ph) * 0.12; bodyY += Math.abs(Math.sin(t * 19)) * 0.5; aF = [-1.2, 0, -1.3]; aB = [-1.2, 0, 1.3]; }
   if (m.prop) m.prop.rotation.y = t * 14;
@@ -364,8 +378,31 @@ export function poseSumo(m, P, dt) {
   if (C.drunk && (st === 'idle' || st === 'walk')) { roll += Math.sin(t * 1.7) * 0.14; lean += Math.sin(t * 1.1) * 0.08; }
   if (st === 'dash' && C.special.roll) { lean = 0.4; }
   const sm = Math.min(1, dt * 18);
+  // ---------- animación extra: resorte de la grasa, respiración, contoneo, anticipación y squash & stretch ----------
+  if (!m.spr) { m.spr = { y: 0, v: 0, by: bodyY, st: st, ph: 0 }; }
+  const sp = m.spr; const dtc = Math.min(dt, 1 / 30);
+  let imp = (sp.by - bodyY) * 0.9;
+  if (sp.st !== st) { if (st === 'land') imp += 0.55; if (st === 'hit' || st === 'tumble') imp += 0.7; if (st === 'punch' || st === 'kick' || st === 'dash' || st === 'leap') imp += 0.25; if (sp.st === 'air' && st !== 'air') imp += 0.3; }
+  sp.by = bodyY; sp.st = st;
+  sp.v += (-imp * 40 - sp.y * 70 - sp.v * 7.5) * dtc; sp.y += sp.v * dtc; sp.y = Math.max(-0.35, Math.min(0.35, sp.y));
+  const breathe = st === 'idle' ? Math.sin(t * 2.4) : 0;
+  let sq = sp.y;
+  if (st === 'air') sq += P.vy > 2 ? 0.07 : P.vy < -8 ? 0.05 : 0;
+  if (st === 'land') sq -= 0.16 * (1 - k);
+  if (st === 'jumpprep') sq -= 0.1;
+  const ix = 1 - sq * 0.55 + breathe * 0.018, iy = 1 + sq + breathe * 0.025;
+  m.inner.scale.set(ix, iy, 1 - sq * 0.55 + breathe * 0.018);
+  // rollos y panza: balanceo desfasado
+  m.inner.rotation.z = lerp(m.inner.rotation.z || 0, st === 'walk' ? Math.sin(t * 5.2) * 0.05 : sp.y * 0.25, sm);
+  if (st === 'walk') { roll += Math.sin(t * 5.2) * 0.05; bodyY += 0; m.body.position.x = Math.sin(t * 5.2) * 0.12; } else m.body.position.x = lerp(m.body.position.x, 0, sm);
+  // anticipación (wind-up) y seguimiento en golpes
+  if (st === 'punch' && !C.bellyBump) { if (k < 0.22) { const w = k / 0.22; aF = [lerp(0, 0.7, w), 0, lerp(-0.42, -0.7, w)]; lean = -0.12 * w; } else if (k < 0.45) { const w = (k - 0.22) / 0.23; aF = [lerp(0.7, -1.6, w), 0, lerp(-0.7, -0.05, w)]; lean = lerp(-0.12, 0.24, w); } else { const w = (k - 0.45) / 0.55; aF = [lerp(-1.6, -0.2, w * w), 0, lerp(-0.05, -0.42, w)]; lean = lerp(0.24, 0, w); } }
+  if (st === 'kick' && !C.multiKick && !C.bellyBump) { if (k < 0.2) { const w = k / 0.2; lF = -0.0; lean = -0.14 * w; roll = -0.08 * w; bodyY -= 0.15 * w; } }
+  if (st === 'throw') { lean += k < 0.45 ? -0.08 : 0.06; }
+  if (st === 'win') { roll += Math.sin(t * 4) * 0.06; }
+  if (st === 'hit') { m.inner.rotation.x = Math.sin(t * 26) * 0.05 * Math.min(1, (P.impact || 0) + 0.3); } else m.inner.rotation.x = lerp(m.inner.rotation.x || 0, 0, sm);
   m.body.position.y = lerp(m.body.position.y, bodyY, sm);
-  m.body.rotation.x = lerp(m.body.rotation.x, lean, sm); m.body.rotation.z = st === 'tumble' ? roll : lerp(m.body.rotation.z, roll, sm);
+  m.body.rotation.x = lerp(m.body.rotation.x, lean, sm); m.body.rotation.z = st === 'tumble' ? roll : (C.roller && (st === 'rollfwd' || st === 'rollspin' || st === 'cannon')) ? m.body.rotation.z : lerp(m.body.rotation.z, roll, sm);
   m.body.rotation.y = st === 'up' ? spin : lerp(m.body.rotation.y, 0, sm);
   if (st === 'dash' && C.special.roll) m.body.rotation.x = t * 18;
   for (const [a, v] of [[m.armF, aF], [m.armB, aB]]) { a.rotation.x = lerp(a.rotation.x, v[0], sm); a.rotation.z = lerp(a.rotation.z, v[2], sm); }
@@ -375,5 +412,10 @@ export function poseSumo(m, P, dt) {
   if (m.cape) { const a = m.cape.geometry.attributes.position, b = m.cape.userData.base; for (let i = 0; i < a.count; i++) { const y = b[i * 3 + 1], x = b[i * 3]; a.setZ(i, b[i * 3 + 2] - Math.sin(t * 4 + x * 0.8 - y * 0.6) * 0.18 * (-y / 4.8) - (P.vx ? Math.min(1, Math.abs(P.vx) / 10) : 0) * (-y) * 0.25); } a.needsUpdate = true; m.cape.geometry.computeVertexNormals(); }
   const fl = P.flash > 0 ? 0.6 : 0;
   for (const mt of m.mats) if (mt.emissive && mt.userData.e0 !== undefined) { if (fl) { mt.emissive.setHex(0xffffff); mt.emissiveIntensity = fl; } else { mt.emissive.setHex(mt.userData.e0); mt.emissiveIntensity = mt.userData.ei0; } }
+  if (m.head) { const hb = Math.sin(t * (st === 'walk' ? 5.2 : 2.4)) * (st === 'walk' ? 0.12 : 0.05); m.head.position.y += (hb - (m.headBob || 0)); m.headBob = hb;
+    let tilt = 0; if (st === 'hit' || st === 'tumble') tilt = -0.35; else if (st === 'punch' || st === 'kick' || st === 'throw' || st === 'rollfwd' || st === 'cannon') tilt = 0.18 * Math.sin(Math.min(1, k) * Math.PI); else if (st === 'win') tilt = -0.15;
+    m.head.rotation.x = lerp(m.head.rotation.x, tilt, sm); m.head.rotation.z = lerp(m.head.rotation.z, st === 'walk' ? Math.sin(t * 5.2) * 0.08 : st === 'idle' ? Math.sin(t * 1.2) * 0.04 : 0, sm);
+    if (st === 'punch' || st === 'kick' || st === 'throw' || st === 'dash' || st === 'leap' || st === 'frenzy' || st === 'rollfwd' || st === 'rollspin' || st === 'cannon') { const ff = m.face; if (ff && P.face !== 'hurt') { ff.mouth.scale.y = Math.max(ff.mouth.scale.y, 3); } }
+  }
   m.shield.visible = !!P.shield; if (P.shield) { const sc = 0.55 + 0.45 * P.shield; m.shield.scale.setScalar(sc); m.shield.material.color.set(P.color || 0x66ccff); m.shield.material.emissive.set(P.color || 0x3399ff); }
 }
