@@ -43,6 +43,11 @@ function poseOf(f) {
   } else if (st === 'drink') {
     P.face = 'happy'; P.hF = [34, -162]; P.hB = [-40, -96]; P.lean = -0.1 + Math.sin(t * 0.06) * 0.03; P.drink = true; P.bellyS = 1.03;
   }
+  if (f.ch.multiKick && st === 'attack' && m && (m.id === 'kick' || m.kind === 'frenzy') && f.mf > m.startup) { const s = Math.sin(t * 1.3); P.fF = [44 + s * 30, -30 - Math.abs(s) * 34]; P.fB = [-20 - s * 24, -Math.max(0, -s) * 40]; P.dy = -Math.abs(Math.sin(t * 0.65)) * 14; P.hF = [60, -170]; P.hB = [-40, -170]; P.face = 'shout'; }
+  if (f.ch.bellyBump && st === 'attack' && m && m.id === 'punch') { const k = f.mf, e = k <= m.startup ? 0 : k <= m.startup + m.active ? 1 : Math.max(0, 1 - (k - m.startup - m.active) / m.recovery); P.bellyS = 1 + 0.28 * e; P.lean = -0.12 * e; P.hF = [40, -120]; }
+  if (f.ch.roll && st === 'attack' && m && m.kind === 'dash' && f.mf > m.startup && f.mf <= m.startup + m.active) { P.rot = (f.mf * 0.45) % TAU; P.dy = -60; }
+  if (f.ch.drunk && (st === 'idle')) { P.lean += Math.sin(t * 0.045) * 0.12; P.jig += Math.sin(t * 0.03) * 6; }
+  if (f.ch.id === 'matambre' && P.face === 'norm') P.face = 'shout';
   return P;
 }
 
@@ -60,9 +65,10 @@ function drawFighter(c, f) {
   }
   const dec = DECOR[ch.id] || {};
   const skin = ch.skin, skinD = shade(skin, -0.22), line = '#3b2216';
-  const g = { t, d, P, f, hx: 10, hy: -172 + d, hr: 28, bx: 18, by: -90 + d, br: 54 * P.bellyS, beltY: -60 + d,
+  const hr0 = ch.headR || 28, bm = ch.bellyMul || 1;
+  const g = { t, d, P, f, hx: 10, hy: -172 + d - (hr0 - 28) * 0.5, hr: hr0, bx: 18 + (bm - 1) * 60, by: -90 + d + (bm - 1) * 10, br: 54 * P.bellyS * bm, beltY: -60 + d,
     sxF: 26, syF: -146 + d, sxB: -22, syB: -146 + d };
-  c.save(); c.translate(f.x, f.y); c.scale(f.facing, 1);
+  c.save(); c.translate(f.x, f.y); c.scale(f.facing, 1); if (ch.size) c.scale(ch.size, ch.size);
   if (f.tint) c.filter = 'hue-rotate(70deg) saturate(1.2)';
   if (f.flash > 0 && (f.flash & 2)) c.filter = (f.tint ? 'hue-rotate(70deg) ' : '') + 'brightness(1.8)';
   c.translate(P.jig, P.dy);
@@ -73,7 +79,7 @@ function drawFighter(c, f) {
   if (dec.back) dec.back(c, g);
   // brazo trasero
   const armCol = ch.armB || skin;
-  limb(c, g.sxB, g.syB + 4, P.hB[0], P.hB[1] + (d && P.hB[1] > -120 ? d * 0.6 : 0), 25, armCol, 14);
+  limb(c, g.sxB, g.syB + 4, P.hB[0], P.hB[1] + (d && P.hB[1] > -120 ? d * 0.6 : 0), 25 * (ch.armW || 1), armCol, 14);
   circ(c, P.hB[0], P.hB[1] + (d && P.hB[1] > -120 ? d * 0.6 : 0), 13, armCol, line, 3);
   // piernas
   const legCol = ch.legColor || skin;
@@ -109,8 +115,9 @@ function drawFighter(c, f) {
   if (dec.head) dec.head(c, g);
   // brazo delantero
   const armF = ch.armF || skin, hy2 = P.hF[1] + (d && P.hF[1] > -120 ? d * 0.6 : 0);
-  limb(c, g.sxF, g.syF + 4, P.hF[0], hy2, 26, armF, 14);
-  circ(c, P.hF[0], hy2, 14, armF, line, 3);
+  limb(c, g.sxF, g.syF + 4, P.hF[0], hy2, 26 * (ch.armW || 1), armF, 14);
+  circ(c, P.hF[0], hy2, 14 * Math.max(0.7, ch.armW || 1), armF, line, 3);
+  if (dec.hand && !P.drink) dec.hand(c, g, P.hF[0], hy2);
   if (armF !== skin) { c.fillStyle = '#6b7a84'; c.fillRect(g.sxF + (P.hF[0] - g.sxF) * 0.45 - 3, g.syF + (hy2 - g.syF) * 0.45, 6, 6); }
   if (P.drink) { // vaso de jugo de piña
     const lvl = 1 - ((t % 300) / 300) * 0.9;

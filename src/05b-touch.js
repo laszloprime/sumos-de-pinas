@@ -36,7 +36,7 @@ function tapMenu(px, py) {
   else if (scene === 'ladder') { if (ARC.t > 20) startArcadeFight(); }
   else if (scene === 'continue') contTap();
   else if (scene === 'chars') {
-    const cw = 150, chh = 160, gx0 = W / 2 - cw * 1.5, gy0 = 92;
+    const cw = CW, chh = CHH, gx0 = W / 2 - cw * COLS / 2, gy0 = 92;
     ROSTER.forEach((ch, i) => { const x = gx0 + (i % COLS) * cw, y = gy0 + (i / COLS | 0) * (chh + 8); if (gx >= x && gx < x + cw && gy >= y && gy < y + chh) {
       const p = !sel.done[0] ? 0 : (!sel.done[1] && mode !== 'arcade' ? 1 : -1); if (p < 0) return;
       if (sel.cur[p] === i) sel.done[p] = true; else sel.cur[p] = i; } });

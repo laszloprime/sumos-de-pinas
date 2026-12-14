@@ -30,11 +30,14 @@ function drawTitle(c) {
   const C0 = TITLE_L.ctl;
   rrect(c, W / 2 - 100, C0.y, 200, C0.h, 10, 'rgba(10,4,30,0.8)', foc === 1 ? '#ffd23f' : '#9a8acb', 3);
   text(c, 'CONTROLES', W / 2, C0.y + C0.h / 2 + 1, 18, foc === 1 ? '#ffd23f' : '#fff', 'center');
-  text(c, '◄ ► cambiar modo · ENTER / F / START: jugar · o toca la pantalla', W / 2, 508, 15, '#e8e0ff', 'center', '#3a1260', 4);
+  text(c, '◄ ► cambiar modo · ENTER / F / START: jugar · 3: versión 3D', W / 2, 500, 15, '#e8e0ff', 'center', '#3a1260', 4);
+  text(c, 'Creado por Hilario Cornejo y Bosco Jack', 16, 527, 16, '#ffd23f', 'left', '#3a1260', 5);
+  rrect(c, W - 196, 508, 184, 28, 9, 'rgba(10,4,30,0.88)', '#7dd3ff', 3); text(c, 'VERSIÓN 3D ›', W - 104, 523, 16, '#7dd3ff', 'center');
 }
 function startMode() { scene = 'chars'; sel.done = [false, false]; sel.timer = 0; }
 function titleTap(gx, gy) {
   const M0 = TITLE_L.mode, P0 = TITLE_L.play, C0 = TITLE_L.ctl;
+  if (gx > W - 200 && gy > 504) { location.href = '3d/'; return; }
   if (gy > M0.y - 4 && gy < M0.y + M0.h + 4 && Math.abs(gx - W / 2) < 225) { mode = mode === 'arcade' ? 'versus' : 'arcade'; TITLE.i = 0; }
   else if (gy > P0.y - 4 && gy < P0.y + P0.h + 4 && Math.abs(gx - W / 2) < 140) startMode();
   else if (gy > C0.y - 4 && gy < C0.y + C0.h + 4 && Math.abs(gx - W / 2) < 110) scene = 'controls';
@@ -54,7 +57,7 @@ function drawControls(c) {
 function startArcade() {
   const me = sel.cur[0], opp = ROSTER.map((_, i) => i).filter(i => i !== me);
   for (let i = opp.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [opp[i], opp[j]] = [opp[j], opp[i]]; }
-  const pz = ROSTER.findIndex(r => r.strongest); if (me !== pz) { opp.splice(opp.indexOf(pz), 1); opp.push(pz); }
+  const pz = ROSTER.findIndex(r => r.strongest); if (me !== pz) { opp.splice(opp.indexOf(pz), 1); opp.length = 4; opp.push(pz); } else opp.length = 5;
   ARC = { me, opp, n: 0, cont: 0, t: 0 }; scene = 'ladder';
 }
 function startArcadeFight() {
@@ -106,6 +109,7 @@ function drawContinue(c) {
 }
 function contTap() { if (CONT.t > 0 && CONT.t < 590) { ARC.cont++; startArcadeFight(); } else if (CONT.t <= -30) { scene = 'title'; TITLE.menu = false; } }
 function tickModes() {
+  if (scene === 'title' && edgeCodes.has('Digit3')) { location.href = '3d/'; return true; }
   if (scene === 'title') {
     const go = confirmKey() || edge[0].punch || edge[1].punch || edgeCodes.has('Space');
     if (edge[0].left || edge[1].left || edge[0].right || edge[1].right) mode = mode === 'arcade' ? 'versus' : 'arcade';

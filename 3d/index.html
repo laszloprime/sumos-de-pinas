@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SUMOS DE PIÑAS — La batalla por el último jugo</title>
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="title" class="screen">
+    <div class="logo"><div class="l1">SUMOS DE PIÑAS</div><div class="l2">La batalla por el último jugo</div></div>
+    <div class="menu">
+      <div id="modeBtn" class="btn mode"><span class="arr" data-d="-1">◄</span><span id="modeTxt">MODO: NORMAL</span><span class="arr" data-d="1">►</span><div id="modeSub" class="sub">1 jugador contra la CPU</div></div>
+      <div id="playBtn" class="btn play">¡JUGAR!</div>
+      <div id="ctrlBtn" class="btn small">CONTROLES</div>
+      <div class="hint">← → cambiar modo · ENTER / F / START jugar</div>
+  </div>
+  <div id="credits">Creado por Hilario Cornejo y Bosco Jack</div>
+  <a id="classic" href="../">Versión clásica (2D) ›</a>
+  <div style="display:none">
+    </div>
+  </div>
+  <div id="controls" class="screen panelScreen">
+    <div class="panel">
+      <h2>CONTROLES</h2>
+      <table>
+        <tr><th></th><th>Mover</th><th>Saltar (x2)</th><th>Escudo / bajar / caer rápido</th><th>Bofetada</th><th>Pisotón</th><th>Especial</th></tr>
+        <tr class="p1"><td>J1</td><td>A / D</td><td>W</td><td>S</td><td>F</td><td>G</td><td>H</td></tr>
+        <tr class="p2"><td>J2</td><td>← / →</td><td>↑</td><td>↓</td><td>K</td><td>L</td><td>Ñ o J</td></tr>
+      </table>
+      <p>↑ + Especial = <b>recuperación</b> (vuelve al escenario). En el aire, Pisotón = <b>pisotón en picado</b>.</p>
+      <p>Cuanto más <b>%</b> de daño tienes, más lejos sales volando. Si sales del escenario pierdes una vida. 3 vidas cada uno.</p>
+      <p><b>Táctil:</b> joystick + botones en pantalla. <b>Mando:</b> stick, A saltar, X bofetada, B pisotón, Y especial, LB/RB escudo, START.</p>
+      <div class="btn small back">VOLVER</div>
+    </div>
+  </div>
+  <div id="chars" class="screen">
+    <h1 class="stitle">ELIGE TU LUCHADOR</h1>
+    <div class="charsWrap">
+      <div class="side" id="side0"></div>
+      <div id="grid"></div>
+      <div class="side" id="side1"></div>
+    </div>
+    <div class="hint" id="charsHint"></div>
+  </div>
+  <div id="stages" class="screen">
+    <h1 class="stitle">ELIGE EL ESCENARIO</h1>
+    <div id="stageGrid"></div>
+    <div class="hint">← → elegir · F / K / ENTER confirmar · Esc volver</div>
+  </div>
+  <div id="ladder" class="screen"></div>
+  <div id="hud"></div>
+  <div id="banner"></div>
+  <div id="timer"></div>
+  <div id="pause" class="screen panelScreen"><div class="panel" style="text-align:center"><h2>PAUSA</h2><div style="display:flex;gap:2vw;justify-content:center"><div id="pResume" class="btn play">SEGUIR</div><div id="pMenu" class="btn small">SALIR AL MENÚ</div></div><p>Esc / START: seguir · Q: salir al menú</p></div></div>
+  <div id="result" class="screen"></div>
+  <div id="cont" class="screen"></div>
+  <div id="loading" class="screen show"><div>Cargando sumos gigantes…</div></div>
+  <div id="touch">
+    <div class="tpad" data-p="0"><div class="stick"><div class="knob"></div></div><div class="tbtns"><div class="tb" data-a="punch">BOF</div><div class="tb" data-a="kick">PIS</div><div class="tb" data-a="special">ESP</div><div class="tb jump" data-a="up">SAL</div></div></div>
+    <div class="tpad right" data-p="1"><div class="stick"><div class="knob"></div></div><div class="tbtns"><div class="tb" data-a="punch">BOF</div><div class="tb" data-a="kick">PIS</div><div class="tb" data-a="special">ESP</div><div class="tb jump" data-a="up">SAL</div></div></div>
+    <div id="tback" class="btn small">← MENÚ</div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

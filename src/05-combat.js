@@ -18,8 +18,9 @@ const isAir = f => f.y < GROUND - 0.5;
 
 function startMove(f, which) {
   let m;
-  if (which === 'special') { m = Object.assign({ id: 'special' }, f.ch.special); f.cool = COOL; popText(f.x, f.y - 235, f.ch.shout, '#fff'); }
-  else m = Object.assign({ id: which, kind: 'normal' }, MOVES[which]);
+  if (which === 'special2') { m = Object.assign({ id: 'special' }, f.ch.special2); f.cool = COOL * 0.6; if (f.ch.id === 'sudor') f.mouseOut = 90; }
+  else if (which === 'special') { m = Object.assign({ id: 'special' }, f.ch.special); f.cool = COOL; popText(f.x, f.y - 235, f.ch.shout, '#fff'); }
+  else { m = Object.assign({ id: which, kind: 'normal' }, MOVES[which]); if (which === 'kick' && f.ch.multiKick) Object.assign(m, { active: 20, multi: 5, dmg: 4, kb: 4, stun: 14, recovery: 12 }); if (which === 'punch' && f.ch.bellyBump) Object.assign(m, { reach: 70, y0: -150, y1: -40, kb: 8 }); }
   f.state = 'attack'; f.move = m; f.mf = 0; f.hitDone = false; f.landT = -1; f.crouch = false; f.blocking = false;
   if (m.kind !== 'leap' && !isAir(f)) f.vx = 0;
 }
@@ -27,7 +28,11 @@ const endMove = f => { f.state = 'idle'; f.move = null; };
 
 function stepFighter(f, o, canAct) {
   const [I, E] = !canAct ? [NOINPUT, NOINPUT] : f.cpu != null ? cpuThink(f, o) : [readInput(f.p), edge[f.p]];
-  f.anim++; if (f.cool > 0) f.cool--; if (f.flash > 0) f.flash--;
+  f.anim++; if (f.cool > 0) f.cool--; if (f.flash > 0) f.flash--; if (f.mouseOut > 0) f.mouseOut--;
+  if (f.ch.drunk && f.anim % 160 === 0) popText(f.x - f.facing * 20, f.y - 230, '¡hic!', '#e6c8ff', 20);
+  if (f.ch.rage && f.anim % 140 === 70) popText(f.x, f.y - 225, '¡GRR!', f.hp / (f.ch.hpMax || 100) < 0.35 ? '#ff3b3b' : '#ffb0b0', 20);
+  if (f.ch.rage && f.anim % 12 === 0) { puff(f.x - 18 * f.facing, f.y - 190, f.hp / (f.ch.hpMax || 100) < 0.35 ? '#ffb0b0' : '#ffffff', 1); puff(f.x + 34 * f.facing, f.y - 190, '#ffffff', 1); }
+  if (f.ch.sweaty && f.anim % 6 === 0) FX.parts.push({ k: 'puff', x: f.x + (Math.random() - 0.5) * 90, y: f.y - 120 - Math.random() * 80, vx: (Math.random() - 0.5) * 4, vy: -2 - Math.random() * 2, life: 20, max: 20, s: 4, col: '#9fdcff' });
   const air = isAir(f);
   if (f.state === 'idle') {
     f.combo = 0;
@@ -36,10 +41,10 @@ function stepFighter(f, o, canAct) {
     f.crouch = false; f.blocking = false;
     if (!air) {
       if (I.down) { f.crouch = true; f.vx = 0; }
-      else { f.vx = dir * SPEED; if (I.up) { f.vy = -JUMP; f.vx = dir * SPEED * 1.15; } }
+      else { f.vx = dir * SPEED * (f.ch.speed || 1); if (I.up) { f.vy = -JUMP; f.vx = dir * SPEED * 1.15 * (f.ch.speed || 1); } }
       f.blocking = !!I.down || (dir !== 0 && dir !== f.facing);
     }
-    if (E.punch) startMove(f, 'punch'); else if (E.kick) startMove(f, 'kick'); else if (E.special && f.cool <= 0 && !air) startMove(f, 'special');
+    if (E.punch) startMove(f, 'punch'); else if (E.kick) startMove(f, 'kick'); else if (E.special && f.cool <= 0 && !air) startMove(f, I.down && f.ch.special2 ? 'special2' : 'special');
   } else if (f.state === 'attack') stepAttack(f);
   else if (f.state === 'hit' || f.state === 'block') {
     f.vx = 0; f.stun--;
@@ -55,7 +60,9 @@ function stepFighter(f, o, canAct) {
 }
 function stepAttack(f) {
   const m = f.move; f.mf++; const air = isAir(f);
+  if (m.multi && f.mf > m.startup && (f.mf - m.startup) % m.multi === 0) f.hitDone = false;
   if (m.kind === 'normal') { if (!air) f.vx = 0; if (f.mf >= m.startup + m.active + m.recovery) endMove(f); }
+  else if (m.kind === 'frenzy') { f.vx = 0; if (f.mf > m.startup && f.mf % 6 === 0) { FX.shake = Math.max(FX.shake, 3); puff(f.x + (f.mf % 12 ? 30 : -30), f.y - 4, m.fx, 2); } if (f.mf >= m.startup + m.active + m.recovery) endMove(f); }
   else if (m.kind === 'dash') {
     if (f.mf <= m.startup) f.vx = 0;
     else if (f.mf <= m.startup + m.active) { f.vx = f.facing * m.speed; if (T % 2 === 0) puff(f.x - f.facing * 40, f.y - (m.slide ? 10 : 30), m.fx, 1); }
@@ -79,8 +86,9 @@ function hitboxOf(f) {
   else if (m.kind === 'leap') {
     if (f.landT >= 0) { if (!m.slam || f.landT > 4) return null; x0 = f.x - 150; x1 = f.x + 150; y0 = f.y - 45; y1 = f.y; }
     else { if (f.mf <= m.startup + 2 || f.vy < -4) return null; x0 = f.x + d * 25 - 55; x1 = x0 + 110; y0 = f.y - 170; y1 = f.y + 10; }
-  } else return null;
-  return { x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0, y1, dmg: m.dmg, kb: m.kb, stun: m.stun, hs: m.hs || 5, shake: m.shake || 5, big: m.id === 'special' };
+  } else if (m.kind === 'frenzy') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x - 115; x1 = f.x + 115; y0 = f.y - 100; y1 = f.y; }
+  else return null;
+  return { heal: m.heal, x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0, y1, dmg: m.dmg, kb: m.kb, stun: m.stun, hs: m.hs || 5, shake: m.shake || 5, big: m.id === 'special' };
 }
 function hurtOf(f) { return { x0: f.x - 38, x1: f.x + 38, y0: f.y - (f.crouch ? 112 : 178), y1: f.y }; }
 const overlap = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
@@ -89,7 +97,9 @@ function applyHit(att, def, hb, dir) {
   if (def.state === 'ko') return;
   const blocked = !isAir(def) && (def.state === 'block' || (def.state === 'idle' && def.blocking)) && def.facing === -dir;
   let dmg = hb.dmg * Math.max(0.4, 1 - 0.2 * def.combo);
-  def.combo++; dmg *= (def.armor || 1) * (att.ch.power || 1);
+  def.combo++; dmg *= (def.armor || 1) * (def.ch.armor || 1) * (att.ch.power || 1) * (att.ch.rage && att.hp / (att.ch.hpMax || 100) < 0.35 ? 1.2 : 1);
+  if (hb.heal && !blocked) { att.hp = Math.min(att.ch.hpMax || 100, att.hp + hb.heal); popText(att.x, att.y - 240, '+' + hb.heal + ' ¡ÑAM!', '#7dff7a', 20); }
+  if (hb.trip && !blocked) popText(def.x, def.y - 230, '¡RESBALÓN!', '#9fdcff', 20);
   const hy = def.y - (def.crouch ? 60 : 120);
   if (blocked) {
     dmg = Math.max(1, Math.round(dmg * 0.2)); def.hp -= dmg; def.state = 'block'; def.stun = Math.round(hb.stun * 0.6); def.kx = dir * hb.kb * 0.9; def.move = null;
@@ -111,12 +121,12 @@ function resolveHits() {
   for (const [x, y, hb] of hits) { x.hitDone = true; applyHit(x, y, hb, Math.sign(y.x - x.x) || x.facing); }
   for (const p of M.proj) {
     const tgt = M.f[1 - p.owner]; if (p.dead) continue;
-    if (tgt.state !== 'ko' && overlap({ x0: p.x - 22, x1: p.x + 22, y0: p.y - 22, y1: p.y + 22 }, hurtOf(tgt))) { p.dead = true; applyHit(M.f[p.owner], tgt, { dmg: p.dmg, kb: p.kb, stun: p.stun, hs: p.hs, shake: p.shake, big: false }, Math.sign(p.vx)); spark(p.x, p.y, false, false); }
+    if (tgt.state !== 'ko' && overlap({ x0: p.x - 22, x1: p.x + 22, y0: p.y - 22, y1: p.y + 22 }, hurtOf(tgt))) { p.dead = true; applyHit(M.f[p.owner], tgt, { dmg: p.dmg, kb: p.kb, stun: p.stun, hs: p.hs, shake: p.shake, big: p.trip, trip: p.trip }, Math.sign(p.vx)); spark(p.x, p.y, false, false); }
   }
   M.proj = M.proj.filter(p => !p.dead);
 }
-function spawnProj(f, m) { M.proj.push({ owner: f.p, x: f.x + f.facing * 60, y: f.y - 115, vx: f.facing * m.speed, rot: 0, dmg: m.dmg, kb: m.kb, stun: m.stun, hs: m.hs, shake: m.shake, life: 150 }); }
-function stepProj() { for (const p of M.proj) { p.x += p.vx; p.rot += 0.3 * Math.sign(p.vx); p.life--; if (p.life <= 0 || p.x < -40 || p.x > W + 40) p.dead = true; } M.proj = M.proj.filter(p => !p.dead); }
+function spawnProj(f, m) { M.proj.push({ owner: f.p, kind: m.proj || 'burger', trip: !!m.trip, vy: m.arc ? -9 : 0, grav: m.arc ? 0.42 : 0, x: f.x + f.facing * 60, y: f.y - (m.proj === 'sweat' ? 40 : 115), vx: f.facing * m.speed, rot: 0, dmg: m.dmg, kb: m.kb, stun: m.stun, hs: m.hs, shake: m.shake, life: 150 }); }
+function stepProj() { for (const p of M.proj) { p.x += p.vx; if (p.grav) { p.y += p.vy; p.vy += p.grav; if (p.y > GROUND - 10) p.life = 0; } p.rot += (p.kind === 'nori' ? 0.6 : 0.3) * Math.sign(p.vx); p.life--; if (p.life <= 0 || p.x < -40 || p.x > W + 40) p.dead = true; } M.proj = M.proj.filter(p => !p.dead); }
 function pushApart(a, b) {
   if (Math.abs(a.y - b.y) >= 110) return;
   const dx = b.x - a.x, min = 84; if (Math.abs(dx) >= min) return;

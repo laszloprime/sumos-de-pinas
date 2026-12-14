@@ -22,3 +22,16 @@ EL OBESINATOR TERMINATOR (el más fuerte) · El Peso Roca · The Baconator · El
 
 ## Para modificarlo
 Código en `src/*.js`; `./build.sh` genera el único `index.html` (sin dependencias). Todo está dibujado en código (canvas).
+
+## Versiones
+
+- **Clásica (2D, dibujos originales)**: https://laszloprime.github.io/sumos-de-pinas/
+- **3D estilo Smash (Three.js)**: https://laszloprime.github.io/sumos-de-pinas/3d/
+
+## Luchadores (13)
+
+EL OBESINATOR TERMINATOR (el más fuerte, jefe final), El Peso Roca, The Baconator, El Toro Loco, El Budín Marmolado, Mostazo Mc King, El Carnicero de la Cuadra (cocinero de wagyu, cachetadas con cuchillo de plástico, shurikens de alga nori), El Combo Grasiento, El Matambre el que se mata de hambre, El Panzaliento, El Lanzador Borrachón (slam aplastador), El Pataleante Cascarrabias (niño con chupetines, muchas patadas) y El que Sudó el Último (con su ratón comequeso).
+
+Abajo + Especial = movimiento secundario (botellazo, chupetín, ratón comequeso).
+
+Creado por Hilario Cornejo y Bosco Jack.

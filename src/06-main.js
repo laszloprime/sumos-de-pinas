@@ -1,5 +1,5 @@
 // ===================== 06 · PANTALLAS, HUD Y BUCLE PRINCIPAL =====================
-const COLS = 3;
+const COLS = 5, CW = 96, CHH = 104;
 const OL = '#1a0a2a';   // contorno de textos
 function stageBackdrop(c, s, dim) { drawStage(c, s, T); if (dim) { c.fillStyle = 'rgba(8,2,20,' + dim + ')'; c.fillRect(0, 0, W, H); } }
 function previewFighter(c, ch, x, y, s, facing, tint, anim, state) {
@@ -13,18 +13,18 @@ function bigTitle(c, y, size) {
 function drawChars(c) {
   stageBackdrop(c, STAGES[1], 0.7);
   text(c, 'ELIGE TU LUCHADOR', W / 2, 40, 36, '#ffd23f', 'center', '#3a1260', 8);
-  const cw = 150, chh = 160, gx = W / 2 - cw * 1.5, gy = 92;
+  const cw = CW, chh = CHH, gx = W / 2 - cw * COLS / 2, gy = 92;
   ROSTER.forEach((ch, i) => {
     const x = gx + (i % COLS) * cw, y = gy + (i / COLS | 0) * (chh + 8);
     rrect(c, x + 3, y, cw - 6, chh, 12, 'rgba(20,8,50,0.85)', ch.ui, 3);
-    previewFighter(c, ch, x + cw / 2 - 4, y + 118, 0.5, 1, false);
-    fitText(c, ch.short, x + cw / 2, y + 144, cw - 16, 17, '#fff', 'center');
-    if (ch.strongest) { star(c, x + cw / 2, y + 16, 12, 5, 5, '#ffd23f', '#7a1010', -Math.PI / 2); }
+    c.save(); c.beginPath(); c.roundRect(x + 3, y, cw - 6, chh, 12); c.clip(); previewFighter(c, ch, x + cw / 2 - 2, y + 84, 0.34, 1, false); c.restore();
+    fitText(c, ch.short, x + cw / 2, y + 95, cw - 10, 12, '#fff', 'center');
+    if (ch.strongest) { star(c, x + cw / 2, y + 12, 9, 4, 5, '#ffd23f', '#7a1010', -Math.PI / 2); }
     for (let p = 0; p < (mode === 'arcade' ? 1 : 2); p++) if (sel.cur[p] === i) {
       const col = p ? '#4da6ff' : '#ff4d4d'; const pulse = sel.done[p] ? 0 : Math.sin(T * 0.2) * 2;
       c.save(); c.lineWidth = 5; c.strokeStyle = col; c.strokeRect(x + 1 - pulse - p * 3, y - 2 - pulse - p * 3, cw - 2 + pulse * 2 + p * 6, chh + 4 + pulse * 2 + p * 6); c.restore();
-      rrect(c, x + (p ? cw - 44 : 6), y + 4, 36, 18, 5, col); text(c, p ? 'J2' : 'J1', x + (p ? cw - 26 : 24), y + 13, 13, '#fff', 'center');
-      if (sel.done[p]) text(c, '¡LISTO!', x + cw / 2, y + 28 + p * 18, 15, col, 'center', '#fff', 4);
+      rrect(c, x + (p ? cw - 34 : 5), y + 3, 28, 15, 4, col); text(c, p ? 'J2' : 'J1', x + (p ? cw - 20 : 19), y + 11, 11, '#fff', 'center');
+      if (sel.done[p]) text(c, '¡LISTO!', x + cw / 2, y + 30 + p * 16, 13, col, 'center', '#fff', 4);
     }
   });
   for (let p = 0; p < 2; p++) {
@@ -127,7 +127,7 @@ function tickMenus() {
       const e = edge[p]; if (sel.done[p]) { if (e.kick) sel.done[p] = false; continue; }
       let i = sel.cur[p], n = ROSTER.length;
       if (e.left) i = (i + n - 1) % n; if (e.right) i = (i + 1) % n;
-      if (e.up) i = (i + n - COLS) % n; if (e.down) i = (i + COLS) % n;
+      if (e.up) i = i - COLS >= 0 ? i - COLS : (i + COLS * 2 < n ? i + COLS * 2 : i + COLS < n ? i + COLS : i); if (e.down) i = i + COLS < n ? i + COLS : i % COLS;
       sel.cur[p] = i;
       if (e.punch || (p === 0 && confirmKey()) || (p === 1 && confirmKey() && sel.done[0])) sel.done[p] = true;
     }
