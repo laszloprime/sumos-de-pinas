@@ -59,7 +59,7 @@ let usingTouch = false;
 function padsList() { const ps = navigator.getGamepads ? navigator.getGamepads() : []; return [...ps].filter(p => p && p.connected); }
 function padInput(gp) {
   const b = i => gp.buttons[i] && gp.buttons[i].pressed, ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
-  return { l: ax < -0.4 || b(14), r: ax > 0.4 || b(15), up: ay < -0.5 || b(12), down: ay > 0.6 || b(13), punch: b(2) || b(4), kick: b(0) || b(5), special: b(3) || b(1) || b(6) || b(7), shield: false, start: b(9), back: b(8) };
+  return { l: ax < -0.4 || b(14), r: ax > 0.4 || b(15), jump: ay < -0.5 || b(12), up: ay < -0.5 || b(12), down: ay > 0.6 || b(13), punch: b(2) || b(4), kick: b(0) || b(5), special: b(3) || b(1) || b(6) || b(7), shield: false, start: b(9), back: b(8) };
 }
 function readInput(p) {
   const I = {}; const sets = G.mode === 'normal' && p === 0 ? [0, 1] : [p];
@@ -435,7 +435,7 @@ function updCamera(dt, mode) {
       tx = Math.max(-30, Math.min(30, cx * 0.85)); ty = Math.max(4, Math.min(30, cy + 4)); tz = dist; lx = tx; ly = ty - 3; }
   } else if (mode === 'title') { const t = G.t; tx = Math.sin(t * 0.15) * 14; ty = 12; tz = 52 + Math.sin(t * 0.1) * 4; lx = 0; ly = 9; }
   else if (mode === 'select') { tx = 0; ty = 11; tz = 44; lx = 0; ly = 9; }
-  else if (mode === 'win' && G.winner) { const w = G.winner; tx = w.x + 6; ty = w.y + 6 * w.sc; tz = 26 * w.sc; lx = w.x; ly = w.y + 4 * w.sc; }
+  else if (mode === 'win' && G.winner) { const w = G.winner; const fin = G.arc && G.arc.idx >= 2 && w.cpu == null; tx = w.x + (w.face >= 0 ? 3 : -3); ty = w.y + 4.6 * w.sc; tz = (fin ? 33 : 28) * w.sc; lx = w.x + w.face * 1.2; ly = w.y + 4.3 * w.sc; }
   const k = 1 - Math.pow(0.04, dt); camT.lerp(new THREE.Vector3(tx, ty, tz), k); camL.lerp(new THREE.Vector3(lx, ly, 0), k);
   camera.position.copy(camT); if (G.shake > 0) { camera.position.x += (Math.random() - 0.5) * G.shake * 1.6; camera.position.y += (Math.random() - 0.5) * G.shake * 1.6; G.shake = Math.max(0, G.shake - dt * 2.5); }
   camera.lookAt(camL);
@@ -597,6 +597,7 @@ function showEnding() {
 }
 
 // ---------- Bucle principal ----------
+let hudHidden = false;
 let last = performance.now(), acc = 0; const STEP = 1 / 60;
 function loop(now) {
   requestAnimationFrame(loop);
@@ -609,6 +610,7 @@ function loop(now) {
     if (G.state === 'cont') { G.contT -= dt; if (G.contT <= 0) goTitle(); else if (Math.ceil(G.contT) !== Math.ceil(G.contT + dt)) G.contDraw(); }
     poseFighters(dt); updFx(dt); updCamera(dt, G.phase === 'win' || G.state !== 'fight' ? 'win' : 'fight');
   } else { animMenu(dt); updFx(dt); updCamera(dt, G.state === 'title' || G.state === 'controls' ? 'title' : G.state === 'chars' ? 'select' : G.state === 'stages' ? 'title' : 'title'); }
+  { const hideHud = G.state === 'fight' && G.phase === 'win'; if (hudHidden !== hideHud) { hudHidden = hideHud; $('hud').classList.toggle('show', G.state === 'fight' && !hideHud); $('timer').classList.toggle('show', G.state === 'fight' && !hideHud); } }
   if (G.S) G.S.update(G.t, dt);
   renderer.render(scene, camera);
 }
