@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>SUMOS DE PIÑAS — La batalla por el último jugo</title>
 <link rel="stylesheet" href="src/style.css?v=3d4">
 <script>
@@ -25,6 +25,16 @@
   window.__webglOK = function(){ try { var c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) { return false; } };
 })();
 </script>
+<!-- PWA: instalable en la pantalla de inicio (iPhone / Android) con actualizaciones automáticas -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sumos 3D">
+<meta name="theme-color" content="#000000">
+<script src="pwa.js" defer></script>
 </head>
 <body>
 <canvas id="c"></canvas>

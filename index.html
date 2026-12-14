@@ -5,10 +5,20 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <!-- v=c3 -->
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>html,body{margin:0;height:100%;background:#0b0610;overflow:hidden}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-canvas{display:block;width:100vw;height:100vh;touch-action:none;-webkit-user-select:none;user-select:none}</style></head>
+canvas{display:block;width:100vw;height:100vh;touch-action:none;-webkit-user-select:none;user-select:none}</style><!-- PWA: instalable en la pantalla de inicio (iPhone / Android) con actualizaciones automáticas -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sumos">
+<meta name="theme-color" content="#0b0610">
+<script src="pwa.js" defer></script>
+</head>
 <body><div id="wrap"><canvas id="c"></canvas></div>
 <script>
 // ===================== 01 · NÚCLEO / UTILIDADES / ENTRADA =====================
