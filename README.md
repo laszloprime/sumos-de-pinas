@@ -1,7 +1,12 @@
 # 🍍 SUMOS DE PIÑAS
-**La batalla por el último jugo** — juego de peleas 2D estilo Street Fighter, para 2 jugadores en un mismo teclado, ahora con **sprites de pixel art nítido, colores planos y contorno negro, al estilo de *Worlds***. Funciona con teclado, pantalla táctil y mandos.
+**La batalla por el último jugo** — juego de peleas 2D estilo Street Fighter con sumos gordísimos en **pixel art hecho a mano, píxel a píxel** (estilo *Worlds*). Modo normal contra la CPU y modo multijugador para 2 personas. Funciona con teclado, pantalla táctil y mandos.
 
 ▶ **Jugar:** https://laszloprime.github.io/sumos-de-pinas/
+
+## Modos
+En la pantalla principal hay un **botón para cambiar de modo** (← → o tocándolo) y el botón **¡JUGAR!**:
+- **MODO NORMAL:** 1 jugador contra 5 rivales de la CPU, en orden: La Fiambrera → El Ultramercado → El Templo Final del Jugo (jefe final). La CPU se vuelve más lista en cada pelea. Si pierdes, puedes continuar. Al final te tomas el último jugo.
+- **MODO MULTIJUGADOR:** 2 jugadores en el mismo equipo, con escenario libre.
 
 ## Controles
 
@@ -25,4 +30,4 @@ El Pesonator Terminator · El Peso Roca · The Baconator · El Toro Loco · El B
 La Fiambrera · El Ultramercado · El Templo Final del Jugo
 
 ## Para modificarlo
-Todo se dibuja en código: cada luchador se convierte en un sprite de píxeles con paleta fija (sin tramado) y contorno de 1 píxel, a 480x270 escalado sin suavizado. Es un único `index.html` sin dependencias. Todo está dibujado en código (canvas). El plantel está en el array `ROSTER` y los escenarios en `STAGES`; para usar dibujos propios, un luchador puede llevar `sprite: {img, w, h}`.
+Cada luchador está dibujado píxel a píxel en `src/03-draw.js`: cuerpo, cabeza, brazos y piernas son rejillas de texto (1 carácter = 1 píxel) con su propia paleta, sin trazos vectoriales. Los fotogramas (quieto, andar, salto, agachado, bofetada, pisotón, especial, golpe, K.O., victoria y beber jugo) se montan colocando esas piezas. Se compila con `sh build.sh` a un único `index.html` sin dependencias.
