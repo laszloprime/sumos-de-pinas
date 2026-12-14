@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Sumos de Piñas",
+  "short_name": "Sumos de Piñas",
+  "version": "1.0.0",
+  "description": "Sumos de Piñas — La batalla por el último jugo. Peleas de sumos 1 contra 1, versión clásica. Por Hilario Cornejo y Bosco Jack.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Jugar a Sumos de Piñas",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}
