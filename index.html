@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>SUMOS DE PIÑAS — La batalla por el último jugo</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>html,body{margin:0;height:100%;background:#0b0610;overflow:hidden}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated}</style></head>
+canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated;touch-action:none;-webkit-user-select:none;user-select:none}</style></head>
 <body><div id="wrap"><canvas id="c"></canvas></div>
 <script>
 // ===================== 01 · NÚCLEO / UTILIDADES / ENTRADA =====================
@@ -118,7 +118,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { held[e.code] = false; });
 addEventListener('blur', () => { for (const k in held) held[k] = false; });
-function isDown(p, a) { for (const code of BINDS[p][a]) if (held[code]) return true; return false; }
+const virt = [{}, {}], pad = [{}, {}];
+function isDown(p, a) { if (virt[p][a] || pad[p][a]) return true; for (const code of BINDS[p][a]) if (held[code]) return true; return false; }
 function readInput(p) { const o = {}; for (const a in BINDS[p]) o[a] = isDown(p, a); return o; }
 const confirmKey = () => edgeCodes.has('Enter') || edgeCodes.has('NumpadEnter');
 function endTick() { edge[0] = {}; edge[1] = {}; edgeCodes.clear(); }
@@ -193,17 +194,48 @@ function fitText(c, str, x, y, maxW, size, fill, align, stroke) { // devuelve n�
   pxText(c, str.slice(best + 1), x, y + lh / 2, sc, fill, align || 'center', stroke);
   return 2;
 }
-// ---------- Cuantizador: reduce la paleta y tramado (dither) estilo SNES/CPS1 ----------
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-let QLV = 8, QDA = 0.35;
-function quantize(c) {
-  const img = c.getImageData(0, 0, LW, LH), d = img.data, step = 255 / (QLV - 1), inv = 1 / step, mx = QLV - 1;
-  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
-    const i = (y * LW + x) * 4, t = (BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.47) * QDA;
-    for (let k = 0; k < 3; k++) { let v = Math.round(d[i + k] * inv + t); d[i + k] = (v < 0 ? 0 : v > mx ? mx : v) * step; }
-    d[i + 3] = 255;
-  }
+// ---------- Paleta fija estilo Worlds: colores planos, SIN tramado ----------
+function hsl2rgb(h, s, l) {
+  h /= 360; const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+}
+const PAL = [];
+for (const h of [0, 18, 38, 52, 78, 120, 160, 190, 215, 250, 282, 325]) for (const sat of [0.72, 0.34]) for (const l of [0.14, 0.27, 0.41, 0.55, 0.69, 0.83]) PAL.push(hsl2rgb(h, sat, l));
+for (let v = 0; v <= 255; v += 32) PAL.push([v, v, v]); PAL.push([255, 255, 255]);
+for (const hx of ['#1a1020', '#ffe0c2', '#f2b79a', '#d9906f', '#b06a48', '#7e4429', '#4a2415', '#fff1d6', '#f0dcb4', '#d6b98a', '#ffd0cc', '#f2a79d', '#c8453a', '#c4d0d8', '#9fb0ba', '#6b7a84', '#3a4650', '#ffd23f', '#e8b724', '#d9a58b', '#cc9060', '#dca274', '#5aa832', '#2fb52a'])
+  { const n = parseInt(hx.slice(1), 16); PAL.push([n >> 16, (n >> 8) & 255, n & 255]); }
+const OUTLINE = [26, 16, 32];
+const LUT = new Uint8Array(1 << 21).fill(255);
+function palIndex(r, g, b) {
+  const key = ((r >> 1) << 14) | ((g >> 1) << 7) | (b >> 1); let v = LUT[key];
+  if (v !== 255) return v;
+  const R = (r & 254) | 1, G = (g & 254) | 1, B = (b & 254) | 1; let best = 0, bd = 1e9;
+  for (let i = 0; i < PAL.length; i++) { const p = PAL[i], dr = p[0] - R, dg = p[1] - G, db = p[2] - B, d = dr * dr * 0.9 + dg * dg * 1.2 + db * db * 0.8; if (d < bd) { bd = d; best = i; } }
+  LUT[key] = best; return best;
+}
+function quantize(c) { // ajusta toda la imagen a la paleta (sin tramado)
+  const img = c.getImageData(0, 0, LW, LH), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const p = PAL[palIndex(d[i], d[i + 1], d[i + 2])]; d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255; }
   c.putImageData(img, 0, 0);
+}
+// Sprite: se dibuja el vector en un lienzo pequeño, se elimina el antialiasing (alpha duro),
+// se ajusta a la paleta y se añade un contorno oscuro de 1 píxel -> pixel art limpio.
+const SPW = 256, SPH = 200, SPAX = 128, SPAY = 156;
+const SPR = document.createElement('canvas'); SPR.width = SPW; SPR.height = SPH;
+const sctx = SPR.getContext('2d', { willReadFrequently: true });
+function spriteBlit(c, wx, wy, drawFn) {
+  const m = c.getTransform(), s = m.a, dx = Math.round(m.e + m.a * wx), dy = Math.round(m.f + m.d * wy);
+  sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.filter = 'none'; sctx.clearRect(0, 0, SPW, SPH);
+  sctx.setTransform(s, 0, 0, s, SPAX, SPAY); sctx.imageSmoothingEnabled = true; drawFn(sctx);
+  sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.filter = 'none';
+  const img = sctx.getImageData(0, 0, SPW, SPH), d = img.data, solid = new Uint8Array(SPW * SPH);
+  for (let i = 0, k = 0; i < d.length; i += 4, k++) if (d[i + 3] >= 110) { solid[k] = 1; const p = PAL[palIndex(d[i], d[i + 1], d[i + 2])]; d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255; } else d[i + 3] = 0;
+  for (let y = 0; y < SPH; y++) for (let x = 0; x < SPW; x++) {
+    const k = y * SPW + x; if (solid[k]) continue;
+    if ((x > 0 && solid[k - 1]) || (x < SPW - 1 && solid[k + 1]) || (y > 0 && solid[k - SPW]) || (y < SPH - 1 && solid[k + SPW])) { const i = k * 4; d[i] = OUTLINE[0]; d[i + 1] = OUTLINE[1]; d[i + 2] = OUTLINE[2]; d[i + 3] = 255; }
+  }
+  sctx.putImageData(img, 0, 0);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.drawImage(SPR, dx - SPAX, dy - SPAY); c.restore();
 }
 function present() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -425,20 +457,27 @@ function poseOf(f) {
 function limb(c, x0, y0, x1, y1, w, col, bend) {
   const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + (bend || 0);
   c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(mx, my, x1, y1);
-  c.lineWidth = w + 6; c.strokeStyle = '#3b2216'; c.stroke();
+  c.lineWidth = w + 6; c.strokeStyle = '#1a1020'; c.stroke();
   c.lineWidth = w; c.strokeStyle = col; c.stroke(); c.lineCap = 'butt';
 }
 
+function crescent(c, x, y, r, base, dark, lw, line) { // sombra plana de media luna (estilo Worlds)
+  c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = dark; c.fill();
+  c.save(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip(); c.beginPath(); c.arc(x - r * 0.2, y - r * 0.22, r * 0.93, 0, TAU); c.fillStyle = base; c.fill(); c.restore();
+  c.beginPath(); c.arc(x, y, r, 0, TAU); c.lineWidth = lw; c.strokeStyle = line; c.stroke();
+}
 function drawFighter(c, f) {
+  const ch = f.ch;
+  if (ch.sprite && ch.sprite.img && ch.sprite.img.complete) { const s = ch.sprite; c.save(); c.translate(f.x, f.y); c.scale(f.facing, 1); c.drawImage(s.img, -(s.ox || s.w / 2), -(s.oy || s.h), s.w, s.h); c.restore(); return; }
+  spriteBlit(c, f.x, f.y, sc => drawFighterRaw(sc, f));
+}
+function drawFighterRaw(c, f) {
   const ch = f.ch, P = poseOf(f), t = Math.floor(f.anim / 5) * 5, d = P.drop;
-  if (ch.sprite && ch.sprite.img && ch.sprite.img.complete) { // gancho para dibujos propios
-    const s = ch.sprite; c.save(); c.translate(f.x, f.y); c.scale(f.facing, 1); c.drawImage(s.img, -(s.ox || s.w / 2), -(s.oy || s.h), s.w, s.h); c.restore(); return;
-  }
   const dec = DECOR[ch.id] || {};
-  const skin = ch.skin, skinD = shade(skin, -0.22), line = '#3b2216';
+  const skin = ch.skin, skinD = shade(skin, -0.22), line = '#1a1020';
   const g = { t, d, P, f, hx: 10, hy: -172 + d, hr: 28, bx: 18, by: -90 + d, br: 54 * P.bellyS, beltY: -60 + d,
     sxF: 26, syF: -146 + d, sxB: -22, syB: -146 + d };
-  c.save(); c.translate(Math.round(f.x / 2) * 2, Math.round(f.y / 2) * 2); c.scale(f.facing, 1);
+  c.save(); c.scale(f.facing, 1);
   if (f.tint) c.filter = 'hue-rotate(70deg) saturate(1.2)';
   if (f.flash > 0 && (f.flash & 2)) c.filter = (f.tint ? 'hue-rotate(70deg) ' : '') + 'brightness(1.8)';
   c.translate(P.jig, P.dy);
@@ -458,10 +497,8 @@ function drawFighter(c, f) {
   leg(-24, P.fB[0], P.fB[1]);
   if (!lateF) leg(26, P.fF[0], P.fF[1]);
   // torso y barriga
-  const gr = c.createRadialGradient(g.bx + 10, g.by - 14, 8, g.bx, g.by, g.br + 10);
-  gr.addColorStop(0, shade(skin, 0.28)); gr.addColorStop(0.75, skin); gr.addColorStop(1, skinD);
   c.beginPath(); c.ellipse(0, -108 + d, 50, 58, 0, 0, TAU); c.fillStyle = skin; c.fill(); c.lineWidth = 3; c.strokeStyle = line; c.stroke();
-  c.beginPath(); c.arc(g.bx, g.by, g.br, 0, TAU); c.fillStyle = gr; c.fill(); c.lineWidth = 3.5; c.strokeStyle = line; c.stroke();
+  crescent(c, g.bx, g.by, g.br, skin, skinD, 3.5, line);
   if (dec.skin) { c.save(); c.beginPath(); c.arc(g.bx, g.by, g.br - 1, 0, TAU); c.ellipse(0, -108 + d, 49, 57, 0, 0, TAU); c.clip(); dec.skin(c, g); c.restore(); }
   // ombligo
   c.beginPath(); c.arc(g.bx + 14, g.by + 2, 5, 0.2, Math.PI - 0.2); c.lineWidth = 2.5; c.strokeStyle = line; c.stroke();
@@ -475,12 +512,11 @@ function drawFighter(c, f) {
   if (lateF) leg(26, P.fF[0], P.fF[1]);
   if (dec.body) dec.body(c, g);
   // cabeza
-  const hg = c.createRadialGradient(g.hx + 8, g.hy - 8, 4, g.hx, g.hy, g.hr + 4); hg.addColorStop(0, shade(skin, 0.25)); hg.addColorStop(1, skin);
-  circ(c, g.hx, g.hy, g.hr, hg, line, 3.5);
+  crescent(c, g.hx, g.hy, g.hr, skin, skinD, 3.5, line);
   // chonmage (moño de sumo)
-  c.beginPath(); c.arc(g.hx - 2, g.hy - 2, g.hr + 1, Math.PI * 1.05, Math.PI * 1.95); c.lineTo(g.hx + 22, g.hy - 18); c.quadraticCurveTo(g.hx + 8, g.hy - 22, g.hx - 24, g.hy - 12); c.closePath(); fillStroke(c, ch.hair, '#0a0a0a', 2.5);
-  ell(c, g.hx - 3, g.hy - g.hr - 9, 7, 11, ch.hair, '#0a0a0a', 2.5, -0.15);
-  ell(c, g.hx + 6, g.hy - g.hr - 12, 14, 6, ch.hair, '#0a0a0a', 2.5, -0.35);
+  c.beginPath(); c.arc(g.hx - 2, g.hy - 2, g.hr + 1, Math.PI * 1.05, Math.PI * 1.95); c.lineTo(g.hx + 22, g.hy - 18); c.quadraticCurveTo(g.hx + 8, g.hy - 22, g.hx - 24, g.hy - 12); c.closePath(); fillStroke(c, ch.hair, line, 2.5);
+  ell(c, g.hx - 3, g.hy - g.hr - 9, 7, 11, ch.hair, line, 2.5, -0.15);
+  ell(c, g.hx + 6, g.hy - g.hr - 12, 14, 6, ch.hair, line, 2.5, -0.35);
   drawFace(c, g, P);
   if (dec.head) dec.head(c, g);
   // brazo delantero
@@ -496,11 +532,10 @@ function drawFighter(c, f) {
 }
 
 function drawFace(c, g, P) {
-  const {hx, hy} = g, ln = '#2a140a';
+  const {hx, hy} = g, ln = '#1a1020';
   const e1 = [hx + 5, hy - 4], e2 = [hx + 19, hy - 4];
-  circ(c, hx + 10, hy + 9, 5, 'rgba(255,90,90,0.30)'); circ(c, hx + 24, hy + 9, 5, 'rgba(255,90,90,0.30)');
   c.lineCap = 'round'; c.strokeStyle = ln; c.lineWidth = 3.4; c.fillStyle = ln;
-  const eyes = () => { for (const e of [e1, e2]) { ell(c, e[0], e[1], 5.2, 6.2, '#fff', ln, 2); circ(c, e[0] + 1.6, e[1] + 0.5, 3, ln); } };
+  const eyes = () => { for (const e of [e1, e2]) ell(c, e[0] + 1, e[1] + 1, 3.2, 5.4, ln); };
   switch (P.face) {
     case 'hurt': for (const e of [e1, e2]) { c.beginPath(); c.moveTo(e[0] - 4, e[1] - 4); c.lineTo(e[0] + 3, e[1]); c.lineTo(e[0] - 4, e[1] + 4); c.stroke(); } ell(c, hx + 16, hy + 14, 6, 7, '#7a1010', ln, 2); break;
     case 'ko': for (const e of [e1, e2]) { c.beginPath(); c.moveTo(e[0] - 4, e[1] - 4); c.lineTo(e[0] + 4, e[1] + 4); c.moveTo(e[0] + 4, e[1] - 4); c.lineTo(e[0] - 4, e[1] + 4); c.stroke(); } ell(c, hx + 16, hy + 14, 5, 6, '#7a1010', ln, 2); c.fillStyle = '#ff7a9a'; c.fillRect(hx + 14, hy + 16, 5, 6); break;
@@ -849,6 +884,109 @@ function tickMatch() {
     }
   }
 }
+// ===================== 05b · CONTROLES TÁCTILES + MANDO (GAMEPAD) =====================
+// virt[p] = botones virtuales (táctil), pad[p] = estado del mando. isDown() los combina con el teclado.
+const ACTIONS = ['left', 'right', 'up', 'down', 'punch', 'kick', 'special'];
+const TOUCH = { on: false, ptrs: new Map() };
+const padPrev = [{}, {}];
+const BTN_DEF = [{ a: 'punch', label: 'F', name: 'BOFETADA', col: '#ff9a2a', dx: -1.25, dy: 0.9 }, { a: 'kick', label: 'G', name: 'PISOTÓN', col: '#5ad05a', dx: 1.25, dy: 0.9 }, { a: 'special', label: 'H', name: 'ESPECIAL', col: '#ff4fa0', dx: 0, dy: -1.25 }];
+function touchGeo() {
+  const w = cv.width, h = cv.height;
+  const br = clamp(Math.min(h * 0.075, w / 21), 16, 56), R = br * 1.9, m = br * 0.6;
+  const geo = [];
+  for (let p = 0; p < 2; p++) {
+    const sgn = p ? -1 : 1, x0 = p ? w : 0, cy = h - m - 2.3 * br, cx = x0 + sgn * (m * 2 + 2 * R + 2.4 * br);
+    geo.push({ stick: { x: x0 + sgn * (m + R), y: h - m - R, R }, btns: BTN_DEF.map(b => ({ a: b.a, label: b.label, col: b.col, x: cx + b.dx * br * 1.15, y: cy + b.dy * br, r: br * 0.95 })) });
+  }
+  geo.br = br; const bw = Math.max(84, br * 3.4), bh = Math.max(28, br * 0.95); geo.back = { x: (cv.width - bw) / 2, y: cv.height - bh - br * 0.5, w: bw, h: bh };
+  return geo;
+}
+const toGame = (px, py) => [(px - pres.x) / pres.k * 2, (py - pres.y) / pres.k * 2];
+function setVirt(p, a, v) { if (v && !virt[p][a]) edge[p][a] = true; virt[p][a] = v; }
+function stickUpdate(p, st, px, py) {
+  const g = touchGeo()[p].stick, dx = px - g.x, dy = py - g.y, R = g.R;
+  setVirt(p, 'left', dx < -R * 0.32); setVirt(p, 'right', dx > R * 0.32); setVirt(p, 'up', dy < -R * 0.45); setVirt(p, 'down', dy > R * 0.45);
+  st.kx = clamp(dx, -R, R); st.ky = clamp(dy, -R, R);
+}
+function releasePtr(id) {
+  const st = TOUCH.ptrs.get(id); if (!st) return; TOUCH.ptrs.delete(id);
+  if (st.kind === 'stick') { for (const a of ['left', 'right', 'up', 'down']) setVirt(st.p, a, false); }
+  else if (st.kind === 'btn') setVirt(st.p, st.a, false);
+}
+function menuBack() { if (scene === 'chars') { scene = 'title'; } else if (scene === 'stages' || scene === 'fight' || scene === 'match') { scene = 'chars'; sel.done = [false, false]; } }
+function tapMenu(px, py) {
+  const [gx, gy] = toGame(px, py);
+  if (scene === 'title') { scene = 'chars'; sel.done = [false, false]; sel.timer = 0; }
+  else if (scene === 'chars') {
+    const cw = 150, chh = 160, gx0 = W / 2 - cw * 1.5, gy0 = 76;
+    ROSTER.forEach((ch, i) => { const x = gx0 + (i % COLS) * cw, y = gy0 + (i / COLS | 0) * (chh + 8); if (gx >= x && gx < x + cw && gy >= y && gy < y + chh) {
+      const p = !sel.done[0] ? 0 : (!sel.done[1] ? 1 : -1); if (p < 0) return;
+      if (sel.cur[p] === i) sel.done[p] = true; else sel.cur[p] = i; } });
+    for (let p = 0; p < 2; p++) { const cx = p ? W - 125 : 125; if (sel.done[p] && gx > cx - 112 && gx < cx + 112 && gy > 76 && gy < 450) sel.done[p] = false; }
+  } else if (scene === 'stages') {
+    STAGES.forEach((s, i) => { const x = 40 + i * 305; if (gx >= x && gx < x + 290 && gy >= 84 && gy < 330) { if (stageIdx === i) startMatch(); else stageIdx = i; } });
+  } else if (scene === 'match' && M.pt > 30) startMatch();
+}
+function inCircle(px, py, x, y, r) { return (px - x) * (px - x) + (py - y) * (py - y) <= r * r; }
+cv.style.touchAction = 'none';
+cv.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') return;
+  TOUCH.on = true; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  const dpr = cv.width / cv.clientWidth, px = e.clientX * dpr, py = e.clientY * dpr, geo = touchGeo();
+  if (scene !== 'title' && px >= geo.back.x && px <= geo.back.x + geo.back.w && py >= geo.back.y && py <= geo.back.y + geo.back.h) { menuBack(); return; }
+  if (scene !== 'fight') { tapMenu(px, py); return; }
+  for (let p = 0; p < 2; p++) {
+    for (const b of geo[p].btns) if (inCircle(px, py, b.x, b.y, b.r * 1.25)) { setVirt(p, b.a, true); TOUCH.ptrs.set(e.pointerId, { kind: 'btn', p, a: b.a }); return; }
+    const s = geo[p].stick; if (inCircle(px, py, s.x, s.y, s.R * 1.6)) { const st = { kind: 'stick', p, kx: 0, ky: 0 }; TOUCH.ptrs.set(e.pointerId, st); stickUpdate(p, st, px, py); return; }
+  }
+}, { passive: false });
+cv.addEventListener('pointermove', e => { const st = TOUCH.ptrs.get(e.pointerId); if (st && st.kind === 'stick') { const dpr = cv.width / cv.clientWidth; stickUpdate(st.p, st, e.clientX * dpr, e.clientY * dpr); e.preventDefault(); } }, { passive: false });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(ev, e => releasePtr(e.pointerId));
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+function drawTouchUI() {
+  if (!TOUCH.on) return;
+  const geo = touchGeo(), c = ctx, br = geo.br, s = Math.max(1, br / 14);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false;
+  const disc = (x, y, r, fill, alpha, edge) => { c.globalAlpha = alpha; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = fill; c.fill(); c.lineWidth = Math.max(3, r * 0.1); c.strokeStyle = edge || '#1a1020'; c.stroke(); c.globalAlpha = 1; };
+  if (scene !== 'title') { const b = geo.back; c.globalAlpha = 0.85; c.fillStyle = '#000'; c.fillRect(b.x, b.y, b.w, b.h); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(b.x, b.y, b.w, b.h); c.globalAlpha = 1; const t = br / 18; c.save(); c.setTransform(t, 0, 0, t, 0, 0); pxText(c, '← MENÚ', (b.x + b.w / 2) / t, (b.y + b.h / 2) / t, 1, '#fff', 'center'); c.restore(); }
+  if (scene !== 'fight') return;
+  for (let p = 0; p < 2; p++) {
+    const g = geo[p], st = g.stick, col = p ? '#4da6ff' : '#ff4d4d';
+    disc(st.x, st.y, st.R, '#000', 0.45, '#fff');
+    disc(st.x, st.y, st.R * 0.62, col, 0.18, col);
+    let kx = 0, ky = 0; for (const [id, q] of TOUCH.ptrs) if (q.kind === 'stick' && q.p === p) { kx = q.kx; ky = q.ky; }
+    disc(st.x + kx * 0.7, st.y + ky * 0.7, st.R * 0.42, col, 0.85);
+    { const t = br / 14; c.save(); c.setTransform(t, 0, 0, t, 0, 0); pxText(c, p ? 'J2' : 'J1', st.x / t, (st.y - st.R * 1.2) / t, 1, col, 'center', '#000'); c.restore(); }
+    for (const b of g.btns) {
+      const on = virt[p][b.a];
+      disc(b.x, b.y, b.r, b.col, on ? 0.95 : 0.7);
+      c.globalAlpha = on ? 0.5 : 0.28; c.beginPath(); c.arc(b.x - b.r * 0.2, b.y - b.r * 0.25, b.r * 0.55, Math.PI * 1.1, Math.PI * 1.9); c.strokeStyle = '#fff'; c.lineWidth = Math.max(3, b.r * 0.12); c.stroke(); c.globalAlpha = 1;
+      const nm = b.a === 'punch' ? 'BOF' : b.a === 'kick' ? 'PIS' : 'ESP', t = br / 20;
+      c.save(); c.setTransform(t, 0, 0, t, 0, 0); pxText(c, nm, b.x / t, b.y / t, 1, '#fff', 'center', '#000'); c.restore();
+    }
+  }
+  if (cv.height > cv.width) { { const t = br / 14; c.save(); c.setTransform(t, 0, 0, t, 0, 0); pxText(c, 'GIRA EL DISPOSITIVO', cv.width / 2 / t, cv.height * 0.06 / t, 1, '#ffd23f', 'center', '#000'); c.restore(); } }
+}
+
+// ---------- Mando (Gamepad API): hasta 2 mandos ----------
+function pollPads() {
+  const gps = navigator.getGamepads ? navigator.getGamepads() : [], list = [];
+  for (const g of gps) if (g && g.connected) list.push(g);
+  for (let p = 0; p < 2; p++) {
+    const g = list[p], st = {}, prev = padPrev[p];
+    if (g) {
+      const B = i => !!(g.buttons[i] && g.buttons[i].pressed), ax = g.axes[0] || 0, ay = g.axes[1] || 0;
+      st.left = ax < -0.45 || B(14); st.right = ax > 0.45 || B(15); st.up = ay < -0.6 || B(12); st.down = ay > 0.6 || B(13);
+      st.punch = B(2) || B(4); st.kick = B(0) || B(5); st.special = B(1) || B(3) || B(6) || B(7);
+      st.start = B(9); st.back = B(8);
+      if (st.start && !prev.start) edgeCodes.add('Enter');
+      if (st.back && !prev.back) edgeCodes.add('Escape');
+    }
+    for (const a of ACTIONS) if (st[a] && !prev[a]) edge[p][a] = true;
+    pad[p] = st; padPrev[p] = st;
+  }
+}
 // ===================== 06 · PANTALLAS, HUD Y BUCLE PRINCIPAL =====================
 const COLS = 3;
 const OL = '#1a0a2a';   // contorno de textos
@@ -867,16 +1005,17 @@ function drawTitle(c) {
   bigTitle(c, 92, 64);
   text(c, 'La batalla por el último jugo', W / 2, 150, 28, '#fff', 'center', '#3a1260');
   carton(c, W / 2 - 24, 200 + bob, 48, 78, true, T);
-  rrect(c, 80, 384, 800, 118, 8, 'rgba(10,4,30,0.88)', '#ffd23f', 3);
-  text(c, 'CONTROLES', W / 2, 398, 17, '#ffd23f', 'center');
+  rrect(c, 80, 358, 800, 150, 0, '#000', '#fff', 4);
+  text(c, 'CONTROLES', W / 2, 376, 17, '#ffd23f', 'center');
   const cx = [0, 230, 330, 465, 610, 715, 820];
   const rows = [
     ['', 'Mover', 'Saltar', 'Agachar/Bloq.', 'Bofetada', 'Pisotón', 'Especial'],
     ['J1', 'A / D', 'W', 'S', 'F', 'G', 'H'],
     ['J2', '← / →', '↑', '↓', 'K', 'L', 'Ñ  o  J']
   ];
-  rows.forEach((r, i) => r.forEach((s, j) => { text(c, s, j === 0 ? 100 : cx[j], 420 + i * 22, 17, i === 0 ? '#cfc2ff' : (i === 1 ? '#ff8a80' : '#82b1ff'), j === 0 ? 'left' : 'center'); }));
-  text(c, 'Bloquea con ↓/S o la tecla hacia atrás · 2 rondas · 99 segundos', W / 2, 482, 17, '#e8e0ff', 'center');
+  rows.forEach((r, i) => r.forEach((s, j) => { text(c, s, j === 0 ? 100 : cx[j], 398 + i * 21, 17, i === 0 ? '#cfc2ff' : (i === 1 ? '#ff8a80' : '#82b1ff'), j === 0 ? 'left' : 'center'); }));
+  text(c, 'Bloquea con ↓/S o la tecla hacia atrás · 2 rondas · 99 segundos', W / 2, 466, 17, '#e8e0ff', 'center');
+  text(c, 'Táctil: joystick y botones · Mando: stick/cruceta, X A B, START', W / 2, 488, 17, '#9be37a', 'center');
   if ((T >> 5) & 1) text(c, 'Pulsa ENTER para empezar', W / 2, 519, 26, '#fff', 'center', '#3a1260');
 }
 function drawChars(c) {
@@ -885,7 +1024,7 @@ function drawChars(c) {
   const cw = 150, chh = 160, gx = W / 2 - cw * 1.5, gy = 76;
   ROSTER.forEach((ch, i) => {
     const x = gx + (i % COLS) * cw, y = gy + (i / COLS | 0) * (chh + 8);
-    rrect(c, x + 3, y, cw - 6, chh, 6, 'rgba(20,8,50,0.88)', ch.ui, 4);
+    rrect(c, x + 3, y, cw - 6, chh, 0, '#000', ch.ui, 4);
     previewFighter(c, ch, x + cw / 2 - 4, y + 120, 0.5, 1, false);
     fitText(c, ch.short, x + cw / 2, y + 146, cw - 16, 17, '#fff', 'center');
     for (let p = 0; p < 2; p++) if (sel.cur[p] === i) {
@@ -897,7 +1036,7 @@ function drawChars(c) {
   });
   for (let p = 0; p < 2; p++) {
     const ch = ROSTER[sel.cur[p]], cx = p ? W - 125 : 125, col = p ? '#4da6ff' : '#ff4d4d';
-    rrect(c, cx - 112, 76, 224, 374, 6, 'rgba(10,4,30,0.8)', col, 4);
+    rrect(c, cx - 112, 76, 224, 374, 0, '#000', '#fff', 4);
     text(c, p ? 'JUGADOR 2' : 'JUGADOR 1', cx, 94, 17, col, 'center');
     previewFighter(c, ch, cx, 282, 0.72, p ? -1 : 1, p === 1 && sel.cur[0] === sel.cur[1], T);
     let y = 306;
@@ -915,19 +1054,19 @@ function drawStages(c) {
   STAGES.forEach((s, i) => {
     const x = 40 + i * (cw + 15), y = 84, on = i === stageIdx;
     c.save(); c.beginPath(); c.roundRect(x, y, cw, chh, 4); c.clip(); c.drawImage(s.bg, x, y, cw, chh); if (!on) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x, y, cw, chh); } c.restore();
-    rrect(c, x, y, cw, chh, 4, null, on ? '#ffd23f' : '#6a5a9a', on ? 8 : 4);
+    rrect(c, x, y, cw, chh, 0, null, on ? '#ffd23f' : '#fff', on ? 8 : 4);
     let yy = y + chh + 24; const n = fitText(c, (i + 1) + '. ' + s.name, x + cw / 2, yy, cw - 6, 17, on ? '#ffd23f' : '#fff', 'center', OL);
     yy += n === 2 ? 44 : 30; fitText(c, s.desc, x + cw / 2, yy, cw - 6, 17, '#d8ccff', 'center');
   });
   previewFighter(c, ROSTER[sel.cur[0]], 100, 505, 0.42, 1, false); previewFighter(c, ROSTER[sel.cur[1]], W - 100, 505, 0.42, -1, sel.cur[0] === sel.cur[1]);
   text(c, '← → elegir (A/D o flechas) · ENTER / F / K confirmar · Esc: volver', W / 2, 500, 17, '#fff', 'center', OL);
 }
+function fill1(c, x, w) { c.fillStyle = '#b01020'; c.fillRect(x, 27, w, 24); }
 function hudBar(c, f, x, w, right) {
   const r = clamp(f.hp / 100, 0, 1), rs = clamp(f.shown / 100, 0, 1);
-  rrect(c, x - 4, 22, w + 8, 34, 4, '#14061f', '#ffd23f', 4);
+  rrect(c, x - 4, 22, w + 8, 34, 0, '#000', '#fff', 4); fill1(c, x, w);
   const fill = (rat, col) => { const ww = w * rat; c.fillStyle = col; c.fillRect(right ? x + w - ww : x, 27, ww, 24); };
-  fill(rs, '#fff'); const g = c.createLinearGradient(0, 27, 0, 51); const col = r > 0.5 ? ['#7dff6a', '#2fb52a'] : r > 0.25 ? ['#ffe14a', '#d9a400'] : ['#ff6a5a', '#c01818']; g.addColorStop(0, col[0]); g.addColorStop(1, col[1]); fill(r, g);
-  c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(right ? x + w - w * r : x, 27, w * r, 6);
+  fill(rs, '#fff'); fill(r, '#ffe21a');
   fitText(c, f.ch.name, right ? x + w : x, 12, 370, 17, '#fff', right ? 'right' : 'left', OL);
   const cr = 1 - f.cool / COOL; c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(right ? x + w - 150 : x, 60, 150, 8);
   c.fillStyle = cr >= 1 ? ((T >> 3) & 1 ? '#ffd23f' : '#fff27a') : '#a07a30'; c.fillRect(right ? x + w - 150 * cr : x, 60, 150 * cr, 8);
@@ -938,7 +1077,7 @@ function ctxPine(c, x, y, won) { c.save(); if (!won) c.globalAlpha = 0.35; pinea
 function drawHUD(c) {
   const [a, b] = M.f;
   hudBar(c, a, 40, 370, false); hudBar(c, b, 550, 370, true);
-  circ(c, W / 2, 42, 33, '#14061f', '#ffd23f', 4); text(c, String(Math.max(0, M.timer)), W / 2, 43, 36, M.timer <= 10 ? '#ff6a5a' : '#fff', 'center');
+  rrect(c, W / 2 - 30, 16, 60, 52, 0, '#000', '#fff', 4); text(c, String(Math.max(0, M.timer)), W / 2, 43, 36, M.timer <= 10 ? '#ff6a5a' : '#fff', 'center');
   carton(c, W / 2 - 11, 92, 22, 36, true, T); text(c, 'El último jugo', W / 2, 146, 17, '#ffe66a', 'center', OL);
 }
 function banner(c, s, y, size, col) {
@@ -952,7 +1091,7 @@ function drawFight(c) {
   const [a, b] = M.f;
   for (const f of M.f) { const h = clamp((GROUND - f.y) / 160, 0, 1); ell(c, f.x, GROUND + 6, 62 * (1 - h * 0.4), 11 * (1 - h * 0.4), 'rgba(0,0,0,' + (0.4 - h * 0.15) + ')'); }
   drawFighter(c, a); drawFighter(c, b);
-  for (const p of M.proj) projectileDraw(c, p);
+  for (const p of M.proj) spriteBlit(c, p.x, p.y, sc => projectileDraw(sc, { x: 0, y: 0, rot: p.rot }));
   drawFx(c);
   c.restore();
   drawHUD(c);
@@ -1009,7 +1148,7 @@ function tickMenus() {
   }
 }
 function tick() {
-  T++;
+  T++; pollPads();
   if (scene === 'fight') { tickMatch(); if (edgeCodes.has('Escape')) { scene = 'chars'; sel.done = [false, false]; } }
   else tickMenus();
   endTick();
@@ -1018,7 +1157,7 @@ function render() {
   const c = lctx; c.setTransform(PS, 0, 0, PS, 0, 0); c.imageSmoothingEnabled = true; c.globalAlpha = 1; c.filter = 'none';
   if (scene === 'title') drawTitle(c); else if (scene === 'chars') drawChars(c); else if (scene === 'stages') drawStages(c);
   else if (scene === 'fight') drawFight(c); else if (scene === 'match') drawMatch(c);
-  quantize(c); present();
+  quantize(c); present(); drawTouchUI();
 }
 let last = performance.now(), acc = 0; const STEP = 1000 / 60;
 function frame(now) {
@@ -1028,7 +1167,7 @@ function frame(now) {
   render();
 }
 // Ayudas de depuración / pruebas
-window.__game = { get scene() { return scene; }, get M() { return M; }, sel, get stageIdx() { return stageIdx; }, ROSTER, STAGES, setStage(i) { stageIdx = i; }, set q(v) { QLV = v[0]; QDA = v[1]; } };
+window.__game = { get scene() { return scene; }, get M() { return M; }, sel, get stageIdx() { return stageIdx; }, ROSTER, STAGES, get pres() { return pres; }, touchGeo, TOUCH, setStage(i) { stageIdx = i; }, set q(v) { QLV = v[0]; QDA = v[1]; } };
 window.addEventListener('error', e => { (window.__errors = window.__errors || []).push(String(e.message)); });
 requestAnimationFrame(frame);
 </script>
