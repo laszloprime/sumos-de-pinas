@@ -4,21 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>SUMOS DE PIÑAS — La batalla por el último jugo</title>
-<link rel="stylesheet" href="src/style.css">
-<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
+<link rel="stylesheet" href="src/style.css?v=3d4">
+<script>
+(function(){
+  var errs = [];
+  function box(){ var b = document.getElementById('errbox'); if (!b) { b = document.createElement('div'); b.id = 'errbox'; b.style.cssText = 'position:fixed;left:2vw;right:2vw;bottom:2vh;z-index:9999;background:rgba(60,0,0,.92);color:#fff;border:3px solid #ff5a5a;border-radius:12px;padding:10px 14px;font:700 14px Arial,sans-serif;max-height:45vh;overflow:auto;white-space:pre-wrap;pointer-events:auto'; (document.body || document.documentElement).appendChild(b); } return b; }
+  window.__showErr = function(msg, fatal){
+    errs.push(msg); var b = box();
+    b.innerHTML = '<b>' + (fatal ? 'No se pudo cargar el juego 3D' : 'Aviso') + '</b>\n' + errs.slice(-6).join('\n').replace(/</g,'&lt;') + (fatal ? '\n\nPuedes jugar la <a style="color:#ffd23f" href="../">versión clásica (2D)</a>.' : '');
+  };
+  window.addEventListener('error', function(e){
+    if (e.target && (e.target.src || e.target.href)) { window.__showErr('No se pudo cargar: ' + (e.target.src || e.target.href), true); return; }
+    window.__showErr((e.message || 'Error') + (e.filename ? ' (' + String(e.filename).split('/').pop() + ':' + e.lineno + ')' : ''), true);
+  }, true);
+  window.addEventListener('unhandledrejection', function(e){ var r = e.reason; window.__showErr('Promesa: ' + (r && (r.message || r) || r), true); });
+  // navegadores sin módulos ES
+  var s = document.createElement('script'); s.noModule = true; s.text = "window.__showErr('Este navegador es demasiado antiguo para la versión 3D.', true)"; 
+  document.addEventListener('DOMContentLoaded', function(){ document.body.appendChild(s);
+    setTimeout(function(){ if (!window.__game || window.__game.state === 'loading') window.__showErr('La carga está tardando demasiado. Si no aparece el juego, prueba recargar o usa la versión clásica.', true); }, 30000); });
+  window.__webglOK = function(){ try { var c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) { return false; } };
+})();
+</script>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="ui">
   <div id="title" class="screen">
-    <div class="logo"><div class="l1">SUMOS DE PIÑAS</div><div class="l2">La batalla por el último jugo</div></div>
+    <div class="logo"><div class="l1">SUMOS DE PIÑAS</div><div class="l2">La batalla por el último jugo</div><div id="credits">Creado por Hilario Cornejo y Bosco Jack</div></div>
     <div class="menu">
       <div id="modeBtn" class="btn mode"><span class="arr" data-d="-1">◄</span><span id="modeTxt">MODO: NORMAL</span><span class="arr" data-d="1">►</span><div id="modeSub" class="sub">1 jugador contra la CPU</div></div>
       <div id="playBtn" class="btn play">¡JUGAR!</div>
       <div id="ctrlBtn" class="btn small">CONTROLES</div>
       <div class="hint">← → cambiar modo · ENTER / F / START jugar</div>
   </div>
-  <div id="credits">Creado por Hilario Cornejo y Bosco Jack</div>
   <a id="classic" href="../">Versión clásica (2D) ›</a>
   <div style="display:none">
     </div>
@@ -27,13 +45,13 @@
     <div class="panel">
       <h2>CONTROLES</h2>
       <table>
-        <tr><th></th><th>Mover</th><th>Saltar (x2)</th><th>Escudo / bajar / caer rápido</th><th>Bofetada</th><th>Pisotón</th><th>Especial</th></tr>
+        <tr><th></th><th>Mover</th><th>Saltar (x2)</th><th>Agachar / escudo / bajar</th><th>Bofetada</th><th>Pisotón</th><th>Especial</th></tr>
         <tr class="p1"><td>J1</td><td>A / D</td><td>W</td><td>S</td><td>F</td><td>G</td><td>H</td></tr>
         <tr class="p2"><td>J2</td><td>← / →</td><td>↑</td><td>↓</td><td>K</td><td>L</td><td>Ñ o J</td></tr>
       </table>
       <p>↑ + Especial = <b>recuperación</b> (vuelve al escenario). En el aire, Pisotón = <b>pisotón en picado</b>.</p>
       <p>Cuanto más <b>%</b> de daño tienes, más lejos sales volando. Si sales del escenario pierdes una vida. 3 vidas cada uno.</p>
-      <p><b>Táctil:</b> joystick + botones en pantalla. <b>Mando:</b> stick, A saltar, X bofetada, B pisotón, Y especial, LB/RB escudo, START.</p>
+      <p><b>Táctil:</b> joystick (arriba = saltar) + botones BOF / PIS / ESP, igual que la versión clásica. <b>Mando:</b> stick o cruceta para mover y saltar (arriba) · X o LB bofetada · A o RB pisotón · B, Y o gatillos especial · START pausa · SELECT volver.</p>
       <div class="btn small back">VOLVER</div>
     </div>
   </div>
@@ -58,13 +76,13 @@
   <div id="pause" class="screen panelScreen"><div class="panel" style="text-align:center"><h2>PAUSA</h2><div style="display:flex;gap:2vw;justify-content:center"><div id="pResume" class="btn play">SEGUIR</div><div id="pMenu" class="btn small">SALIR AL MENÚ</div></div><p>Esc / START: seguir · Q: salir al menú</p></div></div>
   <div id="result" class="screen"></div>
   <div id="cont" class="screen"></div>
-  <div id="loading" class="screen show"><div>Cargando sumos gigantes…</div></div>
+  <div id="loading" class="screen show"><div>Cargando sumos gigantes…<div class="lbar"><i></i></div><small>La primera vez puede tardar unos segundos</small></div></div>
   <div id="touch">
-    <div class="tpad" data-p="0"><div class="stick"><div class="knob"></div></div><div class="tbtns"><div class="tb" data-a="punch">BOF</div><div class="tb" data-a="kick">PIS</div><div class="tb" data-a="special">ESP</div><div class="tb jump" data-a="up">SAL</div></div></div>
-    <div class="tpad right" data-p="1"><div class="stick"><div class="knob"></div></div><div class="tbtns"><div class="tb" data-a="punch">BOF</div><div class="tb" data-a="kick">PIS</div><div class="tb" data-a="special">ESP</div><div class="tb jump" data-a="up">SAL</div></div></div>
+    <div class="tpad" data-p="0"><div class="stick"><div class="knob"></div></div><div class="tbtns"><div class="tb" data-a="punch">BOF</div><div class="tb" data-a="kick">PIS</div><div class="tb" data-a="special">ESP</div></div></div>
+    <div class="tpad right" data-p="1"><div class="stick"><div class="knob"></div></div><div class="tbtns"><div class="tb" data-a="punch">BOF</div><div class="tb" data-a="kick">PIS</div><div class="tb" data-a="special">ESP</div></div></div>
     <div id="tback" class="btn small">← MENÚ</div>
   </div>
 </div>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/main.js?v=3d4"></script>
 </body>
 </html>

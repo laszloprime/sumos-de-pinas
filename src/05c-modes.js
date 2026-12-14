@@ -31,7 +31,7 @@ function drawTitle(c) {
   rrect(c, W / 2 - 100, C0.y, 200, C0.h, 10, 'rgba(10,4,30,0.8)', foc === 1 ? '#ffd23f' : '#9a8acb', 3);
   text(c, 'CONTROLES', W / 2, C0.y + C0.h / 2 + 1, 18, foc === 1 ? '#ffd23f' : '#fff', 'center');
   text(c, '◄ ► cambiar modo · ENTER / F / START: jugar · 3: versión 3D', W / 2, 500, 15, '#e8e0ff', 'center', '#3a1260', 4);
-  text(c, 'Creado por Hilario Cornejo y Bosco Jack', 16, 527, 16, '#ffd23f', 'left', '#3a1260', 5);
+  { const s = 'Creado por Hilario Cornejo y Bosco Jack'; const fs = 24; c.font = '900 ' + fs + 'px "Arial Black", Arial, sans-serif'; const w = c.measureText(s).width; const bw = w + 34, bh = 40; rrect(c, W / 2 - bw / 2, 146, bw, bh, 10, 'rgba(0,0,0,0.66)', '#ffd23f', 2.5); text(c, s, W / 2, 146 + bh / 2 + 1, fs, '#fff', 'center', '#3a1260', 4); }
   rrect(c, W - 196, 508, 184, 28, 9, 'rgba(10,4,30,0.88)', '#7dd3ff', 3); text(c, 'VERSIÓN 3D ›', W - 104, 523, 16, '#7dd3ff', 'center');
 }
 function startMode() { scene = 'chars'; sel.done = [false, false]; sel.timer = 0; }

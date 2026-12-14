@@ -1,5 +1,5 @@
 // ===================== MODELOS 3D DE LOS SUMOS (procedurales, materiales PBR) =====================
-import * as THREE from 'three';
+import * as THREE from '../lib/three.module.min.js?v=3d4';
 const V2 = THREE.Vector2;
 const H = 3.3; // altura del torso
 const tex = {};
@@ -26,7 +26,9 @@ const glossy = (hex, r = 0.25, o = {}) => new THREE.MeshPhysicalMaterial({ color
 const hairMat = () => new THREE.MeshStandardMaterial({ color: 0x120d0b, roughness: 0.42, metalness: 0.05 });
 
 // ---------- Torso: perfil de revolución deformado (barriga caída, rollos, pecho, cuello) ----------
-const DEF_PROF = [[1.5, 0], [1.85, 0.08], [2.08, 0.22], [2.02, 0.38], [1.88, 0.52], [1.98, 0.64], [1.82, 0.78], [1.22, 0.91], [0.8, 1]];
+const DEF_PROF = [[2.0, 0], [2.5, 0.08], [2.8, 0.22], [2.75, 0.38], [2.6, 0.52], [2.7, 0.64], [2.5, 0.78], [1.55, 0.91], [0.9, 1]];
+const PRE_FAT_DEF = [[1.5, 0], [1.85, 0.08], [2.08, 0.22], [2.02, 0.38], [1.88, 0.52], [1.98, 0.64], [1.82, 0.78], [1.22, 0.91], [0.8, 1]];
+
 function curvePts(prof, t0 = 0, t1 = 1, grow = 0) {
   const c = new THREE.SplineCurve(prof.map(([r, t]) => new V2(r, t * H)));
   return c.getPoints(90).filter(p => p.y >= t0 * H - 1e-6 && p.y <= t1 * H + 1e-6).map(p => new V2(p.x + grow, p.y));
@@ -37,9 +39,9 @@ function deform(g, O, shade) {
     let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const t = y / H, r = Math.hypot(x, z) || 1e-4, front = Math.max(0, z / r);
     let cr = 0; for (const c of O.creases) cr += Math.exp(-(((t - c) / 0.024) ** 2)); cr *= (0.3 + 0.7 * front);
     const s = 1 - 0.035 * cr * (shade ? 1 : 0.6);
-    const bb = Math.exp(-(((t - 0.22) / 0.17) ** 2)), cb = Math.exp(-(((t - 0.65) / 0.07) ** 2));
-    let nz = z * s + front * front * 0.6 * bb * O.belly + front * 0.24 * cb * O.chest;
-    let ny = y - front * 0.38 * bb * O.belly - front * 0.14 * cb * O.chest;
+    const bb = Math.exp(-(((t - 0.22) / 0.2) ** 2)), cb = Math.exp(-(((t - 0.65) / 0.07) ** 2));
+    let nz = z * s + front * front * 0.75 * bb * O.belly + front * 0.24 * cb * O.chest;
+    let ny = y - front * 0.62 * bb * O.belly - front * 0.14 * cb * O.chest;
     p.setXYZ(i, x * s * O.wx, ny, nz * O.wz);
     const v = shade ? 1 - 0.28 * Math.min(1, cr) - 0.08 * front * cb : 1; col[i * 3] = v; col[i * 3 + 1] = v * 0.97; col[i * 3 + 2] = v * 0.96;
   }
@@ -76,62 +78,65 @@ function makeHead(sk, O) {
 // ---------- Brazos (masa enorme del hombro que cuelga) y piernas cortas ----------
 function makeArm(sk, side, O, handMat) {
   const a = new THREE.Group();
-  a.add(at(sph(1.0, sk), 0, -0.55, 0, 0.92, 1.25, 0.95));
-  const fa = cap(0.52, 0.85, sk); at(fa, 0.05 * side, -1.75, 0.15); fa.rotation.z = 0.08 * side; a.add(fa);
-  const hand = at(sph(0.47, handMat || sk), 0.05 * side, -2.45, 0.22, 1, 0.9, 1.05); a.add(hand);
+  a.add(at(sph(1.0, sk), 0, -0.55, 0, 1.25, 1.3, 1.3));
+  a.add(at(sph(0.95, sk), 0.02 * side, -1.3, 0.05, 1.15, 0.9, 1.2)); // roll del brazo
+  const fa = cap(0.78, 0.7, sk); at(fa, 0.05 * side, -1.8, 0.15); fa.rotation.z = 0.08 * side; a.add(fa);
+  const hand = at(sph(0.6, handMat || sk), 0.05 * side, -2.5, 0.22, 1, 0.9, 1.05); a.add(hand);
   a.userData.hand = hand; a.rotation.z = side * 0.42; return a;
 }
-function makeLeg(mat, footMat) { const l = new THREE.Group(); l.add(at(sph(0.85, mat), 0, 0.78, 0, 1, 0.75, 1)); l.add(at(cap(0.55, 0.25, mat), 0, 0.38, 0)); l.add(at(sph(0.55, footMat || mat), 0, 0.12, 0.25, 1.05, 0.42, 1.45)); return l; }
+function makeLeg(mat, footMat) { const l = new THREE.Group(); l.add(at(sph(0.85, mat), 0, 0.72, 0, 1.5, 0.78, 1.5)); l.add(at(cap(0.85, 0.15, mat), 0, 0.36, 0, 1.15, 1, 1.15)); l.add(at(sph(0.62, footMat || mat), 0, 0.12, 0.3, 1.25, 0.45, 1.55)); return l; }
 
 // ---------- Los seis luchadores ----------
 export const CHARS = {
   obesinator: { name: 'EL OBESINATOR TERMINATOR', short: 'OBESINATOR', tag: 'Sumo cíborg del futuro · ★ EL MÁS FUERTE', ui: '#e53935', scale: 1.2, weight: 1.3, power: 1.25, strongest: true,
-    skin: 0xc68b69, prof: [[1.55, 0], [1.9, 0.08], [2.1, 0.22], [2.05, 0.38], [1.95, 0.52], [2.1, 0.64], [2.0, 0.78], [1.3, 0.91], [0.85, 1]], belly: 1, chest: 1.1, wx: 1.25, wz: 0.95,
+    skin: 0xc68b69, prof: [[2.05, 0], [2.55, 0.08], [2.85, 0.22], [2.8, 0.38], [2.65, 0.52], [2.85, 0.64], [2.7, 0.78], [1.6, 0.91], [0.95, 1]], belly: 1, chest: 1.1, wx: 1.25, wz: 0.95,
     special: { name: 'Panzazo Cohete', kind: 'dash', dmg: 19, base: 9, growth: 0.2, speed: 26, frames: 24, fx: 0xff6a1a }, shout: '¡VOLVERÉ… A APLASTARTE!' },
   roca: { name: 'El Peso Roca', short: 'PESO ROCA', tag: 'Sumo luchador mexicano', ui: '#e91e8c', scale: 1.05, weight: 1.05, power: 1,
     skin: 0xa86f48, belly: 1.05, chest: 1, wx: 1.18, wz: 0.98,
     special: { name: 'Plancha Voladora', kind: 'leap', dmg: 15, base: 8, growth: 0.17, vx: 16, vy: 22, fx: 0xffd400 }, shout: '¡LUCHA LIBRE!' },
   bacon: { name: 'The Baconator', short: 'BACONATOR', tag: 'Sumo americano de tocino', ui: '#d9423a', scale: 1.08, weight: 1.1, power: 1,
-    skin: 0xefb39b, prof: [[1.6, 0], [2.0, 0.08], [2.25, 0.2], [2.12, 0.36], [1.85, 0.52], [1.8, 0.64], [1.62, 0.78], [1.15, 0.91], [0.78, 1]], belly: 1.35, chest: 0.8, wx: 1.2, wz: 1,
+    skin: 0xefb39b, prof: [[2.1, 0], [2.7, 0.08], [3.0, 0.2], [2.85, 0.36], [2.55, 0.52], [2.45, 0.64], [2.2, 0.78], [1.45, 0.91], [0.88, 1]], belly: 1.35, chest: 0.8, wx: 1.2, wz: 1,
     special: { name: 'Tocino Resbaloso', kind: 'dash', slide: true, dmg: 13, base: 8, growth: 0.16, speed: 20, frames: 30, fx: 0xffd7a8 }, shout: '¡USA! ¡USA!' },
   toro: { name: 'El Toro Loco', short: 'TORO LOCO', tag: 'Sumo torero español', ui: '#d4a017', scale: 1.06, weight: 1.05, power: 1,
-    skin: 0xcf9870, prof: [[1.45, 0], [1.78, 0.08], [1.98, 0.22], [1.95, 0.38], [1.85, 0.52], [1.95, 0.64], [1.82, 0.78], [1.2, 0.91], [0.78, 1]], belly: 0.95, chest: 1, wx: 1.12, wz: 0.95, tall: 1.12,
+    skin: 0xcf9870, prof: [[1.95, 0], [2.4, 0.08], [2.7, 0.22], [2.65, 0.38], [2.55, 0.52], [2.65, 0.64], [2.45, 0.78], [1.5, 0.91], [0.88, 1]], belly: 0.95, chest: 1, wx: 1.12, wz: 0.95, tall: 1.12,
     special: { name: 'Embestida ¡Olé!', kind: 'dash', dmg: 15, base: 9, growth: 0.17, speed: 24, frames: 24, fx: 0xff3b3b }, shout: '¡OLÉ!' },
   budin: { name: 'El Budín Marmolado', short: 'BUDÍN', tag: 'Sumo de budín blandito', ui: '#9a6a3a', scale: 1.05, weight: 1.15, power: 1, cake: true,
-    prof: [[2.1, 0], [2.3, 0.1], [2.25, 0.3], [2.05, 0.5], [1.8, 0.66], [1.5, 0.8], [1.05, 0.92], [0.7, 1]], belly: 0.7, chest: 0.3, wx: 1.15, wz: 1.0,
+    prof: [[2.7, 0], [3.0, 0.1], [2.95, 0.3], [2.75, 0.5], [2.45, 0.66], [2.05, 0.8], [1.35, 0.92], [0.8, 1]], belly: 0.7, chest: 0.3, wx: 1.15, wz: 1.0,
     special: { name: 'Rebote Gelatinoso', kind: 'leap', slam: true, dmg: 16, base: 9, growth: 0.18, vx: 6, vy: 28, fx: 0xc89a64 }, shout: '¡BOING!' },
   mostazo: { name: 'Mostazo Mc King', short: 'MOSTAZO', tag: 'Sumo hamburguesa con cheddar', ui: '#f2a900', scale: 1.04, weight: 1.1, power: 1,
-    skin: 0xd59b68, prof: [[1.6, 0], [2.05, 0.1], [2.25, 0.26], [2.2, 0.42], [2.0, 0.56], [2.0, 0.66], [1.85, 0.78], [1.2, 0.9], [0.8, 1]], belly: 0.9, chest: 0.9, wx: 1.3, wz: 0.95, tall: 0.92,
+    skin: 0xd59b68, prof: [[2.1, 0], [2.75, 0.1], [3.0, 0.26], [2.95, 0.42], [2.7, 0.56], [2.7, 0.66], [2.5, 0.78], [1.5, 0.9], [0.9, 1]], belly: 0.9, chest: 0.9, wx: 1.3, wz: 0.95, tall: 0.92,
     special: { name: 'Hamburguesa Voladora', kind: 'proj', proj: 'burger', dmg: 9, base: 5, growth: 0.1, speed: 26, fx: 0xff9f1c }, shout: '¡A COMER!' },
   carnicero: { name: 'El Carnicero de la Cuadra', short: 'CARNICERO', tag: 'Cocinero de wagyu en Japón · cachetadas con cuchillo de plástico', ui: '#f5f5f5', scale: 1.12, weight: 1.22, power: 1.1,
-    skin: 0xd99a7e, prof: [[1.6, 0], [1.95, 0.08], [2.15, 0.22], [2.1, 0.38], [1.98, 0.52], [2.05, 0.64], [1.92, 0.78], [1.25, 0.91], [0.85, 1]], belly: 1.05, chest: 1, wx: 1.26, wz: 0.98,
+    skin: 0xd99a7e, prof: [[2.1, 0], [2.6, 0.08], [2.9, 0.22], [2.85, 0.38], [2.7, 0.52], [2.8, 0.64], [2.6, 0.78], [1.55, 0.91], [0.95, 1]], belly: 1.05, chest: 1, wx: 1.26, wz: 0.98,
     special: { name: 'Shurikens de Alga Nori', kind: 'proj', proj: 'nori', dmg: 8, base: 5, growth: 0.11, speed: 30, fx: 0x1e3a1e }, shout: '¡ITADAKIMASU!' },
   combo: { name: 'El Combo Grasiento', short: 'COMBO', tag: 'Menú de comida rápida con mucha grasa', ui: '#ff3d2e', scale: 1.06, weight: 1.08, power: 1, greasy: true,
-    skin: 0xf0b07c, prof: [[1.55, 0], [1.95, 0.1], [2.2, 0.26], [2.12, 0.42], [1.9, 0.56], [1.9, 0.66], [1.75, 0.78], [1.18, 0.9], [0.8, 1]], belly: 1.2, chest: 0.85, wx: 1.2, wz: 1.0,
+    skin: 0xf0b07c, prof: [[2.05, 0], [2.6, 0.1], [2.95, 0.26], [2.85, 0.42], [2.6, 0.56], [2.6, 0.66], [2.4, 0.78], [1.5, 0.9], [0.9, 1]], belly: 1.2, chest: 0.85, wx: 1.2, wz: 1.0,
     special: { name: 'Ráfaga de Papas Fritas', kind: 'proj', proj: 'fries', dmg: 8, base: 5, growth: 0.11, speed: 28, fx: 0xffd23f }, shout: '¿LO QUIERES AGRANDADO?' },
   matambre: { name: 'El Matambre, el que se mata de hambre', short: 'MATAMBRE', tag: 'Siempre muerto de hambre · rápido y ligero', ui: '#c0392b', scale: 1.0, weight: 0.9, power: 1, hungry: true,
-    skin: 0xc98a6a, prof: [[1.45, 0], [1.8, 0.1], [2.0, 0.26], [1.98, 0.42], [1.85, 0.56], [1.85, 0.66], [1.7, 0.78], [1.15, 0.9], [0.78, 1]], belly: 1.0, chest: 0.8, wx: 1.12, wz: 0.98,
+    skin: 0xc98a6a, prof: [[1.95, 0], [2.45, 0.1], [2.7, 0.26], [2.68, 0.42], [2.55, 0.56], [2.5, 0.66], [2.3, 0.78], [1.45, 0.9], [0.88, 1]], belly: 1.0, chest: 0.8, wx: 1.12, wz: 0.98,
     special: { name: 'Mordisco Hambriento', kind: 'dash', bite: true, heal: 6, dmg: 11, base: 7, growth: 0.13, speed: 30, frames: 18, fx: 0xc0392b }, shout: '¡TENGO HAMBREEE!' },
   panzaliento: { name: 'El Panzaliento', short: 'PANZALIENTO', tag: 'La panza más salida del mundo · panzazos', ui: '#ff8c42', scale: 1.1, weight: 1.25, power: 1.12, bellyBump: true,
-    skin: 0xe0a47c, prof: [[1.7, 0], [2.15, 0.08], [2.35, 0.2], [2.3, 0.34], [2.0, 0.48], [1.7, 0.62], [1.6, 0.76], [1.15, 0.9], [0.8, 1]], belly: 2.9, chest: 0.4, wx: 1.22, wz: 1.18, armS: 0.58,
+    skin: 0xe0a47c, prof: [[2.2, 0], [2.85, 0.08], [3.15, 0.2], [3.1, 0.34], [2.75, 0.48], [2.35, 0.62], [2.2, 0.76], [1.45, 0.9], [0.9, 1]], belly: 3.2, chest: 0.4, wx: 1.22, wz: 1.18, armS: 0.62, bellyMul: 1.25,
     special: { name: 'Cañonazo de Panza', kind: 'dash', roll: true, dmg: 17, base: 10, growth: 0.18, speed: 24, frames: 30, fx: 0xff8c42 }, shout: '¡PANZAZO!' },
   borrachon: { name: 'El Lanzador Borrachón', short: 'BORRACHÓN', tag: 'Tambaleante · aplasta con un SLAM brutal', ui: '#8e44ad', scale: 1.08, weight: 1.15, power: 1.05, drunk: true,
-    skin: 0xe8a68a, prof: [[1.55, 0], [1.95, 0.1], [2.15, 0.25], [2.1, 0.4], [1.95, 0.54], [1.95, 0.66], [1.8, 0.78], [1.2, 0.9], [0.82, 1]], belly: 1.15, chest: 0.9, wx: 1.2, wz: 1.0,
+    skin: 0xe8a68a, prof: [[2.05, 0], [2.6, 0.1], [2.9, 0.25], [2.85, 0.4], [2.65, 0.54], [2.65, 0.66], [2.45, 0.78], [1.5, 0.9], [0.92, 1]], belly: 1.15, chest: 0.9, wx: 1.2, wz: 1.0,
     special: { name: 'Slam Aplastador', kind: 'leap', slam: true, wave: 13, dmg: 20, base: 10, growth: 0.19, vx: 9, vy: 34, fx: 0x8e44ad }, bottle: { name: 'Botellazo', dmg: 8, base: 5, growth: 0.1, speed: 18 }, shout: '¡HIC! ¡TE APLASTO!' },
   pataleante: { name: 'El Pataleante Cascarrabias', short: 'PATALEANTE', tag: 'Niño muy gordo con chupetines · ¡muchas patadas!', ui: '#ff4fa0', scale: 0.86, weight: 0.95, power: 1, kid: true, rage: true, multiKick: true,
-    skin: 0xf0a088, prof: [[1.55, 0], [1.95, 0.1], [2.15, 0.28], [2.1, 0.45], [1.95, 0.6], [1.8, 0.74], [1.5, 0.86], [1.0, 0.95], [0.75, 1]], belly: 1.2, chest: 0.4, wx: 1.15, wz: 1.0,
+    skin: 0xf0a088, prof: [[2.05, 0], [2.6, 0.1], [2.9, 0.28], [2.85, 0.45], [2.65, 0.6], [2.45, 0.74], [2.05, 0.86], [1.3, 0.95], [0.85, 1]], belly: 1.2, chest: 0.4, wx: 1.15, wz: 1.0,
     special: { name: 'Pataleta Frenética', kind: 'frenzy', frames: 48, dmg: 3, base: 3, growth: 0.04, fx: 0xff4fa0 }, bottle: { proj: 'lolli', name: 'Chupetín Volador', dmg: 7, base: 5, growth: 0.1, speed: 22 }, shout: '¡NO ES JUSTOOO!' },
-  sudor: { name: 'El que Sudó el Último', short: 'SUDOROSO', tag: 'Empapado en sudor · con su ratón comequeso', ui: '#29b6f6', scale: 1.06, weight: 1.1, power: 1, sweaty: true, slippery: true,
-    skin: 0xe8a07a, prof: [[1.55, 0], [1.95, 0.1], [2.18, 0.25], [2.12, 0.4], [1.95, 0.54], [1.95, 0.66], [1.8, 0.78], [1.2, 0.9], [0.82, 1]], belly: 1.2, chest: 0.95, wx: 1.22, wz: 1.0,
+  sudor: { name: 'El Que Sudó', short: 'EL QUE SUDÓ', tag: 'Empapado en sudor · con su ratón comequeso', ui: '#29b6f6', scale: 1.06, weight: 1.1, power: 1, sweaty: true, slippery: true,
+    skin: 0xe8a07a, prof: [[2.05, 0], [2.6, 0.1], [2.92, 0.25], [2.85, 0.4], [2.65, 0.54], [2.65, 0.66], [2.45, 0.78], [1.5, 0.9], [0.92, 1]], belly: 1.2, chest: 0.95, wx: 1.22, wz: 1.0,
     special: { name: 'Charco de Sudor', kind: 'proj', proj: 'sweat', trip: true, dmg: 7, base: 6, growth: 0.06, speed: 20, fx: 0x8fd8ff }, bottle: { proj: 'cheese', name: 'Ratón Comequeso', dmg: 6, base: 5, growth: 0.09, speed: 24 }, shout: '¡UF… QUÉ CALOR!' }
 };
 export const ROSTER_IDS = ['obesinator', 'roca', 'bacon', 'toro', 'budin', 'mostazo', 'carnicero', 'combo', 'matambre', 'panzaliento', 'borrachon', 'pataleante', 'sudor'];
 
+function profR(prof, t) { let r = prof[0][0]; for (let i = 1; i < prof.length; i++) { if (t <= prof[i][1]) { const a = prof[i - 1], b = prof[i]; const k = (t - a[1]) / Math.max(1e-6, b[1] - a[1]); return a[0] + (b[0] - a[0]) * k; } r = prof[i][0]; } return r; }
 export function makeSumo(id) {
   const C = CHARS[id], O = { prof: C.prof || DEF_PROF, creases: C.cake ? [0.5, 0.8] : [0.33, 0.585, 0.88], belly: C.belly, chest: C.chest, wx: C.wx, wz: C.wz };
   const root = new THREE.Group(), body = new THREE.Group(), inner = new THREE.Group();
   body.position.y = 2.6; inner.position.y = -2.6; root.add(body); body.add(inner);
   const T = textures();
+  const FX = t => profR(O.prof, t) * O.wx, FZ = t => profR(O.prof, t) * O.wz + (t < 0.45 ? 0.75 * O.belly * Math.exp(-(((t - 0.22) / 0.2) ** 2)) : 0);
   const sk = C.cake ? new THREE.MeshPhysicalMaterial({ map: T.marble, roughness: 0.75, sheen: 0.3, sheenColor: new THREE.Color(0xfff0d0), vertexColors: true }) : skinMat(C.skin);
   if (C.sweaty) { sk.roughness = 0.12; sk.clearcoat = 1; sk.clearcoatRoughness = 0.02; sk.roughnessMap = null; }
   if (C.greasy) { sk.roughness = 0.22; sk.clearcoat = 1; sk.clearcoatRoughness = 0.04; sk.roughnessMap = null; }
@@ -144,13 +149,29 @@ export function makeSumo(id) {
   const beltMat = cloth({ sudor: 0x1565c0, pataleante: 0x3fa9f5, panzaliento: 0xff8c42, borrachon: 0x5b2c83, carnicero: 0x26324f, combo: 0xffc400, matambre: 0x5a2a12, obesinator: 0x1b1b1f, roca: 0x16a457, bacon: 0xb3222f, toro: 0xe0457b, budin: 0x4a2a17, mostazo: 0xc62828 }[id], 0.88);
   if (id === 'bacon') { beltMat.map = T.usa; beltMat.color.set(0xffffff); }
   const belt = shell(O, beltMat, 0, 0.13, 0.05); belt.material.side = THREE.DoubleSide; belt.position.y = 0.6; belt.scale.y = C.tall || 1; inner.add(belt);
-  inner.add(at(box(0.95, 1.05, 0.16, beltMat), 0, 0.35, 1.72), at(box(0.8, 0.7, 2.8, beltMat), 0, 0.45, 0), at(box(0.7, 0.55, 0.3, beltMat), 0, 0.9, -1.85));
+  inner.add(at(box(1.2, 1.1, 0.16, beltMat), 0, 0.3, FZ(0.02) + 0.05), at(box(1.0, 0.7, 4.2, beltMat), 0, 0.45, 0), at(box(0.9, 0.55, 0.3, beltMat), 0, 0.9, -FZ(1) - 0.05));
+  const skF = sk.clone(); skF.vertexColors = false;
+  // ---------- grasa extra: cuello grueso, papada, tetillas, rollos laterales y de espalda, panza colgante ----------
+  {
+    const neck = sph(1.15, skL, 32, 20); neck.scale.set(1.35 * C.wx, 0.75, 1.2 * C.wz); neck.position.set(0, topY - 0.15, 0.05); inner.add(neck);
+    const chin = sph(0.75, skL, 28, 18); chin.scale.set(1.35, 0.62, 1.05); chin.position.set(0, topY - 0.05, 0.75); inner.add(chin);
+    const chin2 = sph(0.6, skL, 24, 16); chin2.scale.set(1.3, 0.55, 1); chin2.position.set(0, topY - 0.45, 0.95); inner.add(chin2);
+    if (!C.cake) for (const s of [-1, 1]) { const pec = sph(1.0, skF, 32, 22); pec.scale.set(1.15 * C.wx * 0.85, 0.72, 0.8); pec.position.set(s * 1.05 * C.wx, 0.6 + H * 0.66 * (C.tall || 1), FZ(0.64) * 0.72); inner.add(pec);
+      const nip = sph(0.12, skL, 10, 8); nip.position.set(s * 1.1 * C.wx, pec.position.y - 0.2, pec.position.z + 0.78); inner.add(nip); }
+    // rollos laterales (michelines) apilados
+    for (const [t, rr, sag] of [[0.3, 1.05, 0.1], [0.45, 1.0, 0.05], [0.58, 0.9, 0]]) for (const s of [-1, 1]) { const roll = sph(rr, skF, 28, 18); roll.scale.set(0.62, 0.55, 1.55 * C.wz); roll.position.set(s * (FX(t) + 0.05), 0.6 + H * t * (C.tall || 1) - sag, -0.15); roll.rotation.x = 0.08; inner.add(roll); }
+    // rollos de espalda apilados
+    for (const [t, w] of [[0.36, 1], [0.5, 0.95], [0.64, 0.85], [0.77, 0.7]]) { const bk = sph(1.0, skF, 32, 18); bk.scale.set(2.35 * C.wx * w, 0.5, 0.95); bk.position.set(0, 0.6 + H * t * (C.tall || 1), -FZ(t) * 0.78); inner.add(bk); }
+    // panza colgante hasta las rodillas
+    const hang = sph(1.0, skF, 48, 32); const hb = C.bellyMul || 1; hang.scale.set(2.25 * C.wx * hb, 1.25 + 0.25 * (hb - 1), 1.55 * C.wz * hb); hang.position.set(0, 1.35 - 0.25 * (hb - 1), FZ(0.2) * 0.62); inner.add(hang);
+    const under = sph(1.0, skF, 32, 20); under.scale.set(2.0 * C.wx, 0.7, 1.6 * C.wz); under.position.set(0, 1.05, 0.2); inner.add(under);
+  }
   // cabeza
-  const head = makeHead(skL, { hair: !C.cake && id !== 'roca' }); head.scale.setScalar(1.22); head.position.set(0, topY + 0.55, 0.15); inner.add(head); parts.head = head; parts.face = head.userData.face;
+  const head = makeHead(skL, { hair: !C.cake && id !== 'roca' }); head.scale.setScalar(C.kid ? 1.55 : 0.98); head.position.set(0, topY + (C.kid ? 0.75 : 0.18), 0.2); inner.add(head); parts.head = head; parts.face = head.userData.face;
   // brazos y piernas
   const legMat = id === 'roca' ? cloth(0x16a457, 0.4, { sheen: 1 }) : id === 'toro' ? metal(0xd6aa2a, 0.45) : id === 'obesinator' ? cloth(0x1d1d22, 0.7) : skL;
   const footMat = id === 'obesinator' ? glossy(0x111111, 0.3) : id === 'roca' ? glossy(0xe91e8c, 0.35) : id === 'toro' ? glossy(0x0d0d0d, 0.2) : null;
-  const legB = makeLeg(legMat, footMat), legF = makeLeg(legMat, footMat); legB.position.set(0.95, 0, 0); legF.position.set(-0.95, 0, 0); inner.add(legB, legF);
+  const legB = makeLeg(legMat, footMat), legF = makeLeg(legMat, footMat); legB.position.set(1.25, 0, 0); legF.position.set(-1.25, 0, 0); inner.add(legB, legF);
   const armMatF = id === 'obesinator' ? metal(0xaeb8bf, 0.22) : id === 'toro' ? metal(0xd9ad2c, 0.35) : skL;
   const armMatB = id === 'toro' ? armMatF : skL;
   const sx = 1.92 * C.wx;

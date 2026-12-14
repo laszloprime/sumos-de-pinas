@@ -160,7 +160,8 @@ function render() {
   if (scene === 'title') drawTitle(c); else if (scene === 'chars') drawChars(c); else if (scene === 'stages') drawStages(c);
   else if (scene === 'fight') drawFight(c); else if (scene === 'match') drawMatch(c);
   else if (scene === 'controls') drawControls(c); else if (scene === 'ladder') drawLadder(c); else if (scene === 'continue') drawContinue(c);
-  c.restore(); drawTouchUI();
+  c.restore();
+  drawTouchUI();
 }
 let last = performance.now(), acc = 0; const STEP = 1000 / 60;
 function frame(now) {
@@ -173,3 +174,4 @@ function frame(now) {
 window.__game = { get scene() { return scene; }, get M() { return M; }, sel, get stageIdx() { return stageIdx; }, ROSTER, STAGES, get view() { return view; }, touchGeo, TOUCH, setStage(i) { stageIdx = i; }, get mode() { return mode; }, get ARC() { return ARC; }, get CONT() { return CONT; }, TITLE, startArcadeFight };
 window.addEventListener('error', e => { (window.__errors = window.__errors || []).push(String(e.message)); });
 requestAnimationFrame(frame);
+

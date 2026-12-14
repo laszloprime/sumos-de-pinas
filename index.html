@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>SUMOS DE PIÑAS — La batalla por el último jugo</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<!-- v=c3 -->
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>html,body{margin:0;height:100%;background:#0b0610;overflow:hidden}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
@@ -173,7 +177,7 @@ const ROSTER = [
     skin: '#f2a68c', hair: '#3a2010', belt: '#3fa9f5', shout: '¡NO ES JUSTOOO!',
     special: { name: 'Pataleta Frenética', kind: 'frenzy', startup: 6, active: 42, recovery: 14, multi: 6, dmg: 4, kb: 4, stun: 14, hs: 2, shake: 3, fx: '#ff4fa0' },
     special2: { name: 'Chupetín Volador', kind: 'proj', proj: 'lolli', arc: true, startup: 10, recovery: 18, speed: 8, dmg: 8, kb: 6, stun: 16, hs: 5, shake: 4, fx: '#ff4fa0' } },
-  { id: 'sudor', name: 'El que Sudó el Último', short: 'SUDOROSO', tag: 'Empapado en sudor · con su ratón comequeso', ui: '#29b6f6', hpMax: 104, armor: 0.92, sweaty: true,
+  { id: 'sudor', name: 'El Que Sudó', short: 'EL QUE SUDÓ', tag: 'Empapado en sudor · con su ratón comequeso', ui: '#29b6f6', hpMax: 104, armor: 0.92, sweaty: true,
     skin: '#e8a07a', hair: '#1a1a1a', belt: '#1565c0', shout: '¡UF… QUÉ CALOR!',
     special: { name: 'Charco de Sudor', kind: 'proj', proj: 'sweat', trip: true, startup: 10, recovery: 18, speed: 8, dmg: 8, kb: 3, stun: 40, hs: 5, shake: 4, fx: '#8fd8ff' },
     special2: { name: 'Ratón Comequeso', kind: 'proj', proj: 'mouse', arc: true, startup: 8, recovery: 16, speed: 9, dmg: 7, kb: 5, stun: 18, hs: 4, shake: 3, fx: '#ffc22a' } }
@@ -1007,7 +1011,7 @@ function drawTitle(c) {
   rrect(c, W / 2 - 100, C0.y, 200, C0.h, 10, 'rgba(10,4,30,0.8)', foc === 1 ? '#ffd23f' : '#9a8acb', 3);
   text(c, 'CONTROLES', W / 2, C0.y + C0.h / 2 + 1, 18, foc === 1 ? '#ffd23f' : '#fff', 'center');
   text(c, '◄ ► cambiar modo · ENTER / F / START: jugar · 3: versión 3D', W / 2, 500, 15, '#e8e0ff', 'center', '#3a1260', 4);
-  text(c, 'Creado por Hilario Cornejo y Bosco Jack', 16, 527, 16, '#ffd23f', 'left', '#3a1260', 5);
+  { const s = 'Creado por Hilario Cornejo y Bosco Jack'; const fs = 24; c.font = '900 ' + fs + 'px "Arial Black", Arial, sans-serif'; const w = c.measureText(s).width; const bw = w + 34, bh = 40; rrect(c, W / 2 - bw / 2, 146, bw, bh, 10, 'rgba(0,0,0,0.66)', '#ffd23f', 2.5); text(c, s, W / 2, 146 + bh / 2 + 1, fs, '#fff', 'center', '#3a1260', 4); }
   rrect(c, W - 196, 508, 184, 28, 9, 'rgba(10,4,30,0.88)', '#7dd3ff', 3); text(c, 'VERSIÓN 3D ›', W - 104, 523, 16, '#7dd3ff', 'center');
 }
 function startMode() { scene = 'chars'; sel.done = [false, false]; sel.timer = 0; }
@@ -1284,7 +1288,8 @@ function render() {
   if (scene === 'title') drawTitle(c); else if (scene === 'chars') drawChars(c); else if (scene === 'stages') drawStages(c);
   else if (scene === 'fight') drawFight(c); else if (scene === 'match') drawMatch(c);
   else if (scene === 'controls') drawControls(c); else if (scene === 'ladder') drawLadder(c); else if (scene === 'continue') drawContinue(c);
-  c.restore(); drawTouchUI();
+  c.restore();
+  drawTouchUI();
 }
 let last = performance.now(), acc = 0; const STEP = 1000 / 60;
 function frame(now) {
@@ -1297,5 +1302,6 @@ function frame(now) {
 window.__game = { get scene() { return scene; }, get M() { return M; }, sel, get stageIdx() { return stageIdx; }, ROSTER, STAGES, get view() { return view; }, touchGeo, TOUCH, setStage(i) { stageIdx = i; }, get mode() { return mode; }, get ARC() { return ARC; }, get CONT() { return CONT; }, TITLE, startArcadeFight };
 window.addEventListener('error', e => { (window.__errors = window.__errors || []).push(String(e.message)); });
 requestAnimationFrame(frame);
+
 </script>
 </body></html>

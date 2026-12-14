@@ -1,5 +1,5 @@
 // ===================== ESCENARIOS 3D =====================
-import * as THREE from 'three';
+import * as THREE from '../lib/three.module.min.js?v=3d4';
 function ctex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep[0], rep[1]); t.anisotropy = 8; return t; }
 function rnd(s) { let x = s; return () => (x = (x * 16807) % 2147483647) / 2147483647; }
 const std = (c, r = 0.6, m = 0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });

@@ -1,22 +1,27 @@
 // ===================== SUMOS DE PIÑAS 3D — juego principal =====================
-import * as THREE from 'three';
-import { RoomEnvironment } from '../lib/RoomEnvironment.js';
-import { CHARS, ROSTER_IDS, makeSumo, poseSumo } from './models.js';
-import { STAGES, buildStage } from './stages.js';
+import * as THREE from '../lib/three.module.min.js?v=3d4';
+import { RoomEnvironment } from '../lib/RoomEnvironment.js?v=3d4';
+import { CHARS, ROSTER_IDS, makeSumo, poseSumo } from './models.js?v=3d4';
+import { STAGES, buildStage } from './stages.js?v=3d4';
 
 const $ = id => document.getElementById(id);
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+const MOBILE = (navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 900) || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const DPR_MAX = MOBILE ? 1.5 : 1.75;
+if (window.__webglOK && !window.__webglOK()) { $('loading').innerHTML = '<div>Tu navegador no puede mostrar gráficos 3D (WebGL).<br><br><a class="btn play" style="display:inline-block;text-decoration:none" href="../">Jugar la versión clásica (2D)</a></div>'; throw new Error('WebGL no disponible'); }
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: MOBILE ? 'default' : 'high-performance' }); }
+catch (e) { $('loading').innerHTML = '<div>Tu navegador no puede mostrar gráficos 3D (WebGL).<br><br><a class="btn play" style="display:inline-block;text-decoration:none" href="../">Jugar la versión clásica (2D)</a></div>'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DPR_MAX));
 renderer.setSize(innerWidth, innerHeight, false);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = MOBILE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+try { scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; } catch (e) { console.warn('Sin mapa de entorno', e); }
 const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.5, 1500);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.7); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 70, bottom: -40, near: 1, far: 320 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = 4;
 scene.add(sun, sun.target);
 const rim = new THREE.DirectionalLight(0xffffff, 1.2); rim.position.set(-40, 30, -60); scene.add(rim);
@@ -53,7 +58,7 @@ let usingTouch = false;
 function padsList() { const ps = navigator.getGamepads ? navigator.getGamepads() : []; return [...ps].filter(p => p && p.connected); }
 function padInput(gp) {
   const b = i => gp.buttons[i] && gp.buttons[i].pressed, ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
-  return { l: ax < -0.4 || b(14), r: ax > 0.4 || b(15), up: ay < -0.5 || b(12), down: ay > 0.6 || b(13), jump: b(0), punch: b(2), kick: b(1), special: b(3), shield: b(4) || b(5) || b(6) || b(7), start: b(9) };
+  return { l: ax < -0.4 || b(14), r: ax > 0.4 || b(15), up: ay < -0.5 || b(12), down: ay > 0.6 || b(13), punch: b(2) || b(4), kick: b(0) || b(5), special: b(3) || b(1) || b(6) || b(7), shield: false, start: b(9), back: b(8) };
 }
 function readInput(p) {
   const I = {}; const sets = G.mode === 'normal' && p === 0 ? [0, 1] : [p];
@@ -81,22 +86,22 @@ function pollPadMenus() {
     const pi = padInput(gp), pv = padPrev[i] || {}; const p = G.mode === 'normal' ? 0 : i;
     const ed = k => pi[k] && !pv[k];
     if (G.state === 'fight') { if (ed('start')) togglePause(); }
-    else { if (ed('l')) menuAction(p, 'left'); if (ed('r')) menuAction(p, 'right'); if (ed('up')) menuAction(p, 'up'); if (ed('down')) menuAction(p, 'down'); if (ed('jump') || ed('start') || ed('punch')) menuAction(p, 'ok'); if (ed('kick')) menuAction(p, 'back'); }
+    else { if (ed('l')) menuAction(p, 'left'); if (ed('r')) menuAction(p, 'right'); if (ed('up')) menuAction(p, 'up'); if (ed('down')) menuAction(p, 'down'); if (ed('jump') || ed('start') || ed('punch')) menuAction(p, 'ok'); if (ed('back')) menuAction(p, 'back'); }
     padPrev[i] = pi;
   });
 }
-// táctil: joystick analógico + botones
+// táctil: igual que la versión clásica (joystick + BOF/PIS/ESP + MENÚ). Saltar = joystick hacia arriba.
 function setupTouch() {
   document.querySelectorAll('.tpad').forEach(pad => {
     const p = +pad.dataset.p, T = touchS[p], stick = pad.querySelector('.stick'), knob = pad.querySelector('.knob');
     let sid = null;
     const move = e => { const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
-      knob.style.transform = 'translate(' + dx * r.width * 0.32 + 'px,' + dy * r.height * 0.32 + 'px)'; T.l = dx < -0.35; T.r = dx > 0.35; T.up = dy < -0.5; T.down = dy > 0.55; T.sjump = dy < -0.7; T.jump = T.bjump || T.sjump; };
-    const end = () => { sid = null; knob.style.transform = ''; T.l = T.r = T.up = T.down = T.sjump = false; T.jump = !!T.bjump; };
+      knob.style.transform = 'translate(' + dx * r.width * 0.36 + 'px,' + dy * r.height * 0.36 + 'px)'; T.l = dx < -0.35; T.r = dx > 0.35; T.up = dy < -0.5; T.down = dy > 0.55; T.jump = dy < -0.55; };
+    const end = () => { sid = null; knob.style.transform = ''; T.l = T.r = T.up = T.down = T.jump = false; };
     stick.addEventListener('pointerdown', e => { audio(); usingTouch = true; sid = e.pointerId; stick.setPointerCapture(e.pointerId); move(e); e.preventDefault(); });
     stick.addEventListener('pointermove', e => { if (e.pointerId === sid) move(e); });
     stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
-    pad.querySelectorAll('.tb').forEach(b => { const a = b.dataset.a; const on = v => { b.classList.toggle('on', v); if (a === 'up') { T.bjump = v; T.jump = v || !!T.sjump; } else T[a] = v; };
+    pad.querySelectorAll('.tb').forEach(b => { const a = b.dataset.a; const on = v => { b.classList.toggle('on', v); T[a] = v; };
       b.addEventListener('pointerdown', e => { audio(); usingTouch = true; b.setPointerCapture(e.pointerId); on(true); e.preventDefault(); });
       b.addEventListener('pointerup', () => on(false)); b.addEventListener('pointercancel', () => on(false)); b.addEventListener('lostpointercapture', () => on(false)); });
   });
@@ -116,11 +121,13 @@ function useStage(i) {
 }
 
 // ---------- Retratos (render 3D a imagen) ----------
-const PORTRAIT = {}, STAGE_IMG = {};
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const PORTRAIT = new Proxy({}, { get: (t, k) => t[k] || BLANK }), STAGE_IMG = new Proxy({}, { get: (t, k) => t[k] || BLANK });
+let portraitsReady = false;
 const MENU_MODELS = {};
 function menuModel(id) { if (!MENU_MODELS[id]) MENU_MODELS[id] = makeSumo(id); return MENU_MODELS[id]; }
 function snapshot(w, h) { renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-function restoreSize() { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); onResize(); }
+function restoreSize() { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DPR_MAX)); onResize(); }
 function makePortraits() {
   useStage(2); G.S.group.visible = false; const bg = scene.background; scene.fog = null;
   for (const id of ROSTER_IDS) {
@@ -597,8 +604,8 @@ function init() {
   $('ctrlBtn').addEventListener('click', () => { audio(); titleFocus(2); menuAction(0, 'ok'); });
   document.querySelector('#controls .back').addEventListener('click', () => goTitle());
   $('pResume').addEventListener('click', () => togglePause()); $('pMenu').addEventListener('click', () => { G.paused = false; $('pause').classList.remove('show'); goTitle(); });
-  makePortraits(); buildChars();
   goTitle(); requestAnimationFrame(loop);
+  setTimeout(() => { try { makePortraits(); } catch (e) { console.warn(e); } portraitsReady = true; buildChars(); buildStages(); if (G.state === 'chars') renderChars(); if (G.state === 'stages') renderStages(); if (G.state === 'ladder') arcadeLadder(); if (G.state === 'fight') buildHud(); }, 50);
 }
 setTimeout(init, 30);
 window.__sim = (n, both) => { for (let i = 0; i < n; i++) { tickFight(STEP); if (G.state !== 'fight') break; } poseFighters(1 / 60); updCamera(1, G.phase === 'win' ? 'win' : 'fight'); return G.F.map(f => [f.id, +f.x.toFixed(1), +f.y.toFixed(1), Math.round(f.pct), f.stocks, f.state, f.kos]); };

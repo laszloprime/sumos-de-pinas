@@ -41,7 +41,7 @@ const ROSTER = [
     skin: '#f2a68c', hair: '#3a2010', belt: '#3fa9f5', shout: '¡NO ES JUSTOOO!',
     special: { name: 'Pataleta Frenética', kind: 'frenzy', startup: 6, active: 42, recovery: 14, multi: 6, dmg: 4, kb: 4, stun: 14, hs: 2, shake: 3, fx: '#ff4fa0' },
     special2: { name: 'Chupetín Volador', kind: 'proj', proj: 'lolli', arc: true, startup: 10, recovery: 18, speed: 8, dmg: 8, kb: 6, stun: 16, hs: 5, shake: 4, fx: '#ff4fa0' } },
-  { id: 'sudor', name: 'El que Sudó el Último', short: 'SUDOROSO', tag: 'Empapado en sudor · con su ratón comequeso', ui: '#29b6f6', hpMax: 104, armor: 0.92, sweaty: true,
+  { id: 'sudor', name: 'El Que Sudó', short: 'EL QUE SUDÓ', tag: 'Empapado en sudor · con su ratón comequeso', ui: '#29b6f6', hpMax: 104, armor: 0.92, sweaty: true,
     skin: '#e8a07a', hair: '#1a1a1a', belt: '#1565c0', shout: '¡UF… QUÉ CALOR!',
     special: { name: 'Charco de Sudor', kind: 'proj', proj: 'sweat', trip: true, startup: 10, recovery: 18, speed: 8, dmg: 8, kb: 3, stun: 40, hs: 5, shake: 4, fx: '#8fd8ff' },
     special2: { name: 'Ratón Comequeso', kind: 'proj', proj: 'mouse', arc: true, startup: 8, recovery: 16, speed: 9, dmg: 7, kb: 5, stun: 18, hs: 4, shake: 3, fx: '#ffc22a' } }
