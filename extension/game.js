@@ -153,9 +153,9 @@ const ROSTER = [
   { id: 'matambre', name: 'El Matambre, el que se mata de hambre', short: 'MATAMBRE', tag: 'Siempre muerto de hambre', ui: '#c0392b', hpMax: 92, speed: 1.2,
     skin: '#d4987a', hair: '#2a160c', belt: '#5a2a12', shout: '¡TENGO HAMBREEE!',
     special: { name: 'Mordisco Hambriento', kind: 'dash', heal: 8, startup: 8, active: 18, recovery: 18, speed: 12, dmg: 12, kb: 10, stun: 22, hs: 7, shake: 6, fx: '#c0392b' } },
-  { id: 'panzaliento', name: 'El Panzaliento', short: 'PANZALIENTO', tag: 'La panza más salida del mundo', ui: '#ff8c42', hpMax: 115, power: 1.12, speed: 0.8, bellyMul: 1.32, armW: 0.6, bellyBump: true,
+  { id: 'panzaliento', name: 'El Panzaliento', short: 'PANZALIENTO', tag: 'La panza más salida del mundo', ui: '#ff8c42', hpMax: 115, power: 1.12, speed: 0.8, bellyMul: 1.32, armW: 0.6, roller: true,
     skin: '#e6aa80', hair: '#1a1008', belt: '#ff8c42', shout: '¡PANZAZO!',
-    special: { name: 'Cañonazo de Panza', kind: 'dash', roll: true, startup: 10, active: 30, recovery: 22, speed: 11, dmg: 18, kb: 15, stun: 28, hs: 9, shake: 10, fx: '#ff8c42' } },
+    special: { name: 'Cañonazo de Panza', kind: 'cannon', startup: 12, active: 110, recovery: 20, speed: 13, dmg: 18, kb: 15, stun: 28, hs: 9, shake: 10, fx: '#ff8c42' } },
   { id: 'borrachon', name: 'El Lanzador Borrachón', short: 'BORRACHÓN', tag: 'Tambaleante · ¡aplasta con un SLAM!', ui: '#9b59b6', hpMax: 105, drunk: true,
     skin: '#eaa58c', hair: '#2a1a10', belt: '#5b2c83', shout: '¡HIC! ¡TE APLASTO!',
     special: { name: 'Slam Aplastador', kind: 'leap', slam: true, startup: 10, vx: 5, vy: 21, dive: 0.15, recovery: 22, dmg: 20, kb: 14, stun: 30, hs: 10, shake: 15, fx: '#9b59b6' },
@@ -164,7 +164,7 @@ const ROSTER = [
     skin: '#f2a68c', hair: '#3a2010', belt: '#3fa9f5', shout: '¡NO ES JUSTOOO!',
     special: { name: 'Pataleta Frenética', kind: 'frenzy', startup: 6, active: 42, recovery: 14, multi: 6, dmg: 4, kb: 4, stun: 14, hs: 2, shake: 3, fx: '#ff4fa0' },
     special2: { name: 'Chupetín Volador', kind: 'proj', proj: 'lolli', arc: true, startup: 10, recovery: 18, speed: 8, dmg: 8, kb: 6, stun: 16, hs: 5, shake: 4, fx: '#ff4fa0' } },
-  { id: 'sudor', name: 'El que Sudó el Último', short: 'SUDOROSO', tag: 'Empapado en sudor · con su ratón comequeso', ui: '#29b6f6', hpMax: 104, armor: 0.92, sweaty: true,
+  { id: 'sudor', name: 'El Que Sudó', short: 'EL QUE SUDÓ', tag: 'Empapado en sudor · con su ratón comequeso', ui: '#29b6f6', hpMax: 104, armor: 0.92, sweaty: true,
     skin: '#e8a07a', hair: '#1a1a1a', belt: '#1565c0', shout: '¡UF… QUÉ CALOR!',
     special: { name: 'Charco de Sudor', kind: 'proj', proj: 'sweat', trip: true, startup: 10, recovery: 18, speed: 8, dmg: 8, kb: 3, stun: 40, hs: 5, shake: 4, fx: '#8fd8ff' },
     special2: { name: 'Ratón Comequeso', kind: 'proj', proj: 'mouse', arc: true, startup: 8, recovery: 16, speed: 9, dmg: 7, kb: 5, stun: 18, hs: 4, shake: 3, fx: '#ffc22a' } }
@@ -414,6 +414,14 @@ function poseOf(f) {
   }
   if (f.ch.multiKick && st === 'attack' && m && (m.id === 'kick' || m.kind === 'frenzy') && f.mf > m.startup) { const s = Math.sin(t * 1.3); P.fF = [44 + s * 30, -30 - Math.abs(s) * 34]; P.fB = [-20 - s * 24, -Math.max(0, -s) * 40]; P.dy = -Math.abs(Math.sin(t * 0.65)) * 14; P.hF = [60, -170]; P.hB = [-40, -170]; P.face = 'shout'; }
   if (f.ch.bellyBump && st === 'attack' && m && m.id === 'punch') { const k = f.mf, e = k <= m.startup ? 0 : k <= m.startup + m.active ? 1 : Math.max(0, 1 - (k - m.startup - m.active) / m.recovery); P.bellyS = 1 + 0.28 * e; P.lean = -0.12 * e; P.hF = [40, -120]; }
+  if (f.ch.roller && st === 'attack' && m && (m.kind === 'rollfwd' || m.kind === 'rollspin' || m.kind === 'cannon')) {
+    const act = f.mf > m.startup && f.mf <= m.startup + m.active;
+    if (act || f.mf > m.startup + m.active && f.mf < m.startup + m.active + m.recovery * 0.6) {
+      const dir = m.kind === 'cannon' ? (f.rollDir || f.facing) * f.facing : 1;
+      P.ball = true; P.rot = f.mf * (m.kind === 'rollspin' ? 0.55 : 0.38) * dir; P.dy = -78; P.lean = 0;
+      P.hF = [22, -104]; P.hB = [-22, -104]; P.fF = [16, -62]; P.fB = [-16, -62];
+    } else { P.drop = 22; P.lean = 0.25; P.hF = [30, -90]; P.hB = [-30, -90]; } // se agacha para hacerse bolita
+  }
   if (f.ch.roll && st === 'attack' && m && m.kind === 'dash' && f.mf > m.startup && f.mf <= m.startup + m.active) { P.rot = (f.mf * 0.45) % TAU; P.dy = -60; }
   if (f.ch.drunk && (st === 'idle')) { P.lean += Math.sin(t * 0.045) * 0.12; P.jig += Math.sin(t * 0.03) * 6; }
   if (f.ch.id === 'matambre' && P.face === 'norm') P.face = 'shout';
@@ -441,7 +449,7 @@ function drawFighter(c, f) {
   if (f.tint) c.filter = 'hue-rotate(70deg) saturate(1.2)';
   if (f.flash > 0 && (f.flash & 2)) c.filter = (f.tint ? 'hue-rotate(70deg) ' : '') + 'brightness(1.8)';
   c.translate(P.jig, P.dy);
-  if (P.rot) c.rotate(P.rot);
+  if (P.rot && P.ball) { c.translate(0, -92); c.rotate(P.rot); c.translate(0, 92); } else if (P.rot) c.rotate(P.rot);
   c.scale(P.sx, P.sy);
   c.translate(0, -80); c.rotate(P.lean); c.translate(0, 80);
 
@@ -675,6 +683,10 @@ function startMove(f, which) {
   let m;
   if (which === 'special2') { m = Object.assign({ id: 'special' }, f.ch.special2); f.cool = COOL * 0.6; if (f.ch.id === 'sudor') f.mouseOut = 90; }
   else if (which === 'special') { m = Object.assign({ id: 'special' }, f.ch.special); f.cool = COOL; popText(f.x, f.y - 235, f.ch.shout, '#fff'); }
+  else if (f.ch.roller) { // El Panzaliento rueda en vez de pegar
+    if (which === 'punch') m = { id: 'punch', kind: 'rollfwd', startup: 5, active: 12, recovery: 12, dmg: 8, kb: 8, stun: 17, hs: 4, shake: 4, speed: 7 };
+    else m = { id: 'kick', kind: 'rollspin', startup: 6, active: 26, recovery: 14, dmg: 4, kb: 5, stun: 14, hs: 3, shake: 3, multi: 9 };
+  }
   else { m = Object.assign({ id: which, kind: 'normal' }, MOVES[which]); if (which === 'kick' && f.ch.multiKick) Object.assign(m, { active: 20, multi: 5, dmg: 4, kb: 4, stun: 14, recovery: 12 }); if (which === 'punch' && f.ch.bellyBump) Object.assign(m, { reach: 70, y0: -150, y1: -40, kb: 8 }); }
   f.state = 'attack'; f.move = m; f.mf = 0; f.hitDone = false; f.landT = -1; f.crouch = false; f.blocking = false;
   if (m.kind !== 'leap' && !isAir(f)) f.vx = 0;
@@ -723,6 +735,20 @@ function stepAttack(f) {
     else if (f.mf <= m.startup + m.active) { f.vx = f.facing * m.speed; if (T % 2 === 0) puff(f.x - f.facing * 40, f.y - (m.slide ? 10 : 30), m.fx, 1); }
     else f.vx *= 0.7;
     if (f.mf >= m.startup + m.active + m.recovery) endMove(f);
+  } else if (m.kind === 'rollfwd') {
+    if (f.mf <= m.startup) f.vx = -f.facing * 1.5; else if (f.mf <= m.startup + m.active) { f.vx = f.facing * m.speed; if (T % 3 === 0) puff(f.x - f.facing * 40, f.y - 6, '#d8b48a', 1); } else f.vx *= 0.7;
+    if (f.mf >= m.startup + m.active + m.recovery) endMove(f);
+  } else if (m.kind === 'rollspin') {
+    f.vx = 0; if (f.mf > m.startup && f.mf <= m.startup + m.active && f.mf % 6 === 0) puff(f.x + (f.mf % 12 ? 50 : -50), f.y - 6, '#d8b48a', 1);
+    if (f.mf >= m.startup + m.active + m.recovery) endMove(f);
+  } else if (m.kind === 'cannon') {
+    if (f.mf <= m.startup) { f.vx = 0; f.rollDir = f.facing; }
+    else if (f.mf <= m.startup + m.active) {
+      if (!f.rollDir) f.rollDir = f.facing;
+      f.vx = f.rollDir * m.speed; if (T % 2 === 0) puff(f.x - f.rollDir * 50, f.y - 10, m.fx, 1);
+      if ((f.x <= WALL_L + 1 && f.rollDir < 0) || (f.x >= WALL_R - 1 && f.rollDir > 0)) { f.rollDir *= -1; f.facing = f.rollDir; f.hitDone = false; FX.shake = Math.max(FX.shake, 5); puff(f.x, f.y - 40, '#ffffff', 5); }
+    } else f.vx *= 0.75;
+    if (f.mf >= m.startup + m.active + m.recovery) { f.rollDir = 0; endMove(f); }
   } else if (m.kind === 'leap') {
     if (f.mf === m.startup) { f.vy = -m.vy; f.vx = f.facing * m.vx; }
     if (f.mf > m.startup + 2 && f.y >= GROUND && f.vy >= 0 && f.landT < 0) { f.landT = 0; f.vx = 0; FX.shake = Math.max(FX.shake, m.slam ? 10 : 5); puff(f.x, f.y - 4, m.fx, 8); }
@@ -737,6 +763,9 @@ function hitboxOf(f) {
   if (f.state !== 'attack' || f.hitDone) return null;
   const m = f.move, d = f.facing; let x0, x1, y0, y1;
   if (m.kind === 'normal') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x + d * 20; x1 = f.x + d * (20 + m.reach); y0 = f.y + m.y0; y1 = f.y + m.y1; }
+  else if (m.kind === 'rollfwd') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x - 80; x1 = f.x + 80; y0 = f.y - 150; y1 = f.y; }
+  else if (m.kind === 'rollspin') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x - 105; x1 = f.x + 105; y0 = f.y - 140; y1 = f.y; }
+  else if (m.kind === 'cannon') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x - 85; x1 = f.x + 85; y0 = f.y - 150; y1 = f.y; }
   else if (m.kind === 'dash') { if (f.mf <= m.startup || f.mf > m.startup + m.active) return null; x0 = f.x + d * 10; x1 = f.x + d * 100; y0 = f.y - 150; y1 = f.y - 15; }
   else if (m.kind === 'leap') {
     if (f.landT >= 0) { if (!m.slam || f.landT > 4) return null; x0 = f.x - 150; x1 = f.x + 150; y0 = f.y - 45; y1 = f.y; }
@@ -765,7 +794,9 @@ function applyHit(att, def, hb, dir) {
     M.hitstop = hb.hs; FX.shake = Math.max(FX.shake, hb.shake); spark(def.x - dir * 30, hy, false, hb.big);
     if ((dir > 0 && def.x > WALL_R - 80) || (dir < 0 && def.x < WALL_L + 80)) att.kx = -dir * hb.kb * 0.7; // empuje en la esquina
   }
-  if (att.state === 'attack' && att.move && att.move.kind === 'dash') att.mf = Math.max(att.mf, att.move.startup + att.move.active);
+  if (att.state === 'attack' && att.move && att.move.kind === 'cannon') { att.rollDir = -(att.rollDir || att.facing); att.facing = att.rollDir; att.hitDone = false; att.mf = Math.min(att.mf, att.move.startup + att.move.active - 20); att.x += att.rollDir * 30; } // rebota contra el rival
+  else if (att.state === 'attack' && att.move && (att.move.kind === 'rollspin')) { /* sigue girando */ }
+  else if (att.state === 'attack' && att.move && att.move.kind === 'dash') att.mf = Math.max(att.mf, att.move.startup + att.move.active);
   if (def.hp <= 0) { def.hp = 0; def.state = 'ko'; def.koT = 0; def.vy = -9; def.kx = dir * 9; def.blocking = false; M.hitstop = Math.max(M.hitstop, 10); FX.shake = 14; }
 }
 function resolveHits() {
@@ -998,7 +1029,7 @@ function drawTitle(c) {
   rrect(c, W / 2 - 100, C0.y, 200, C0.h, 10, 'rgba(10,4,30,0.8)', foc === 1 ? '#ffd23f' : '#9a8acb', 3);
   text(c, 'CONTROLES', W / 2, C0.y + C0.h / 2 + 1, 18, foc === 1 ? '#ffd23f' : '#fff', 'center');
   text(c, '◄ ► cambiar modo · ENTER / F / START: jugar · 3: versión 3D', W / 2, 500, 15, '#e8e0ff', 'center', '#3a1260', 4);
-  text(c, 'Creado por Hilario Cornejo y Bosco Jack', 16, 527, 16, '#ffd23f', 'left', '#3a1260', 5);
+  { const s = 'Creado por Hilario Cornejo y Bosco Jack'; const fs = 24; c.font = '900 ' + fs + 'px "Arial Black", Arial, sans-serif'; const w = c.measureText(s).width; const bw = w + 34, bh = 40; rrect(c, W / 2 - bw / 2, 146, bw, bh, 10, 'rgba(0,0,0,0.66)', '#ffd23f', 2.5); text(c, s, W / 2, 146 + bh / 2 + 1, fs, '#fff', 'center', '#3a1260', 4); }
   rrect(c, W - 196, 508, 184, 28, 9, 'rgba(10,4,30,0.88)', '#7dd3ff', 3); text(c, 'VERSIÓN 3D ›', W - 104, 523, 16, '#7dd3ff', 'center');
 }
 function startMode() { scene = 'chars'; sel.done = [false, false]; sel.timer = 0; }
@@ -1134,7 +1165,6 @@ function drawChars(c) {
     rrect(c, x + 3, y, cw - 6, chh, 12, 'rgba(20,8,50,0.85)', ch.ui, 3);
     c.save(); c.beginPath(); c.roundRect(x + 3, y, cw - 6, chh, 12); c.clip(); previewFighter(c, ch, x + cw / 2 - 2, y + 84, 0.34, 1, false); c.restore();
     fitText(c, ch.short, x + cw / 2, y + 95, cw - 10, 12, '#fff', 'center');
-    if (ch.strongest) { star(c, x + cw / 2, y + 12, 9, 4, 5, '#ffd23f', '#7a1010', -Math.PI / 2); }
     for (let p = 0; p < (mode === 'arcade' ? 1 : 2); p++) if (sel.cur[p] === i) {
       const col = p ? '#4da6ff' : '#ff4d4d'; const pulse = sel.done[p] ? 0 : Math.sin(T * 0.2) * 2;
       c.save(); c.lineWidth = 5; c.strokeStyle = col; c.strokeRect(x + 1 - pulse - p * 3, y - 2 - pulse - p * 3, cw - 2 + pulse * 2 + p * 6, chh + 4 + pulse * 2 + p * 6); c.restore();
@@ -1149,7 +1179,7 @@ function drawChars(c) {
     text(c, p ? 'JUGADOR 2' : 'JUGADOR 1', cx, 112, 16, col, 'center');
     previewFighter(c, ch, cx, 340, 0.9, p ? -1 : 1, p === 1 && sel.cur[0] === sel.cur[1], T);
     fitText(c, ch.name, cx, 372, 208, 21, '#fff', 'center', '#000');
-    fitText(c, ch.strongest ? '★ EL MÁS FUERTE ★' : ch.tag, cx, 394, 208, 14, ch.strongest ? '#ff6a5a' : '#d8ccff', 'center', ch.strongest ? '#14061f' : undefined);
+    fitText(c, ch.tag, cx, 394, 208, 14, '#d8ccff', 'center');
     fitText(c, 'Especial: ' + ch.special.name, cx, 410, 208, 13, '#ffd23f', 'center');
   }
   text(c, mode === 'arcade' ? 'MODO NORMAL · elige tu luchador (A/D/W/S · F confirmar · G cancelar · o toca)' : 'J1: A/D/W/S elegir · F confirmar · G cancelar        J2: flechas elegir · K confirmar · L cancelar', W / 2, 475, 15, '#fff', 'center');
@@ -1275,7 +1305,8 @@ function render() {
   if (scene === 'title') drawTitle(c); else if (scene === 'chars') drawChars(c); else if (scene === 'stages') drawStages(c);
   else if (scene === 'fight') drawFight(c); else if (scene === 'match') drawMatch(c);
   else if (scene === 'controls') drawControls(c); else if (scene === 'ladder') drawLadder(c); else if (scene === 'continue') drawContinue(c);
-  c.restore(); drawTouchUI();
+  c.restore();
+  drawTouchUI();
 }
 let last = performance.now(), acc = 0; const STEP = 1000 / 60;
 function frame(now) {
@@ -1288,3 +1319,4 @@ function frame(now) {
 window.__game = { get scene() { return scene; }, get M() { return M; }, sel, get stageIdx() { return stageIdx; }, ROSTER, STAGES, get view() { return view; }, touchGeo, TOUCH, setStage(i) { stageIdx = i; }, get mode() { return mode; }, get ARC() { return ARC; }, get CONT() { return CONT; }, TITLE, startArcadeFight };
 window.addEventListener('error', e => { (window.__errors = window.__errors || []).push(String(e.message)); });
 requestAnimationFrame(frame);
+
