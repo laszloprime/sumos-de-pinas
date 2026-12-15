@@ -18,7 +18,7 @@
 - Gana quien gane 2 rondas. 99 segundos por ronda.
 
 ## Luchadores
-EL OBESINATOR TERMINATOR (el más fuerte) · El Peso Roca · The Baconator · El Toro Loco · El Budín Marmolado · Mostazo Mc King
+EL OBESINATOR TERMINATOR · El Peso Roca · The Baconator · El Toro Loco · El Budín Marmolado · Mostazo Mc King
 
 ## Para modificarlo
 Código en `src/*.js`; `./build.sh` genera el único `index.html` (sin dependencias). Todo está dibujado en código (canvas).
@@ -30,8 +30,11 @@ Código en `src/*.js`; `./build.sh` genera el único `index.html` (sin dependenc
 
 ## Luchadores (13)
 
-EL OBESINATOR TERMINATOR (el más fuerte, jefe final), El Peso Roca, The Baconator, El Toro Loco, El Budín Marmolado, Mostazo Mc King, El Carnicero de la Cuadra (cocinero de wagyu, cachetadas con cuchillo de plástico, shurikens de alga nori), El Combo Grasiento, El Matambre el que se mata de hambre, El Panzaliento, El Lanzador Borrachón (slam aplastador), El Pataleante Cascarrabias (niño con chupetines, muchas patadas) y El que Sudó el Último (con su ratón comequeso).
+EL OBESINATOR TERMINATOR (jefe final), El Peso Roca, The Baconator, El Toro Loco, El Budín Marmolado, Mostazo Mc King, El Carnicero de la Cuadra (cocinero de wagyu, cachetadas con cuchillo de plástico, shurikens de alga nori), El Combo Grasiento, El Matambre el que se mata de hambre, El Panzaliento, El Lanzador Borrachón (slam aplastador), El Pataleante Cascarrabias (niño con chupetines, muchas patadas) y El que Sudó el Último (con su ratón comequeso).
 
 Abajo + Especial = movimiento secundario (botellazo, chupetín, ratón comequeso).
 
 Creado por Hilario Cornejo y Bosco Jack.
+
+## Golpes únicos
+Cada luchador tiene su propia Bofetada, Pisotón y Especial (y algunos ↓ + Especial), definidos en src/02b-moves.js; build.sh lo copia a 3d/src/moves.js para que la 3D use los mismos.

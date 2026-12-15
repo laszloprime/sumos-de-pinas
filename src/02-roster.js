@@ -232,6 +232,9 @@ const DECOR = {
 };
 function projectileDraw(c, p) { // proyectiles: hamburguesa, nori, papas, botella, chupetín, sudor, ratón
   c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+  if (p.kind === 'rocket') { c.rotate(-p.rot); c.scale(Math.sign(p.vx) || 1, 1); for (let i = 0; i < 3; i++) circ(c, -28 - i * 10, (Math.random() - 0.5) * 8, 9 - i * 2, i ? '#ffd23f' : '#ff7a1a'); rrect(c, -22, -12, 26, 24, 6, '#aeb9c1', '#4a5a64', 2.5); circ(c, 12, 0, 15, '#c0c8cf', '#4a5a64', 2.5); for (let i = 0; i < 3; i++) c.fillRect(16, -9 + i * 6, 8, 2); c.restore(); return; }
+  if (p.kind === 'bacon') { c.lineCap = 'round'; for (const [col, w] of [['#7a2a20', 12], ['#c8453a', 9], ['#ffe8d0', 3]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = -4; i <= 4; i++) c[i === -4 ? 'moveTo' : 'lineTo'](i * 6, Math.sin(i * 1.2) * 6); c.stroke(); } c.lineCap = 'butt'; c.restore(); return; }
+  if (p.kind === 'mustard') { c.rotate(-p.rot); ell(c, 0, 0, 16, 9, '#ffcc00', '#a87a00', 2); circ(c, -14, 3, 5, '#ffcc00'); circ(c, -22, -2, 3, '#ffcc00'); c.restore(); return; }
   if (p.kind === 'nori') { c.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, r = i % 2 ? 8 : 24; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); fillStroke(c, '#1d3a1f', '#0a1a0a', 2.5); circ(c, 0, 0, 4, '#0a1a0a'); c.restore(); return; }
   if (p.kind === 'fries') { for (let i = 0; i < 6; i++) rrect(c, -18 + i * 6, -14 + (i % 2) * 6, 5, 24, 1, '#f6c445', '#a8740a', 1.2); c.restore(); return; }
   if (p.kind === 'bottle') { rrect(c, -9, -16, 18, 28, 6, 'rgba(46,139,58,0.95)', '#145a20', 2); rrect(c, -4, -30, 8, 16, 2, 'rgba(46,139,58,0.95)', '#145a20', 2); c.restore(); return; }

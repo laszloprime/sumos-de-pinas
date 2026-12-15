@@ -17,9 +17,42 @@ function poseOf(f) {
     P.face = 'shout';
     const k = f.mf;
     if (m.kind === 'normal') {
-      const a = m.startup, b = a + m.active, e = e3(k, a, b), pe = Math.max(0, e);
-      if (m.id === 'punch') { P.hF = [e < 0 ? lerp(56, -10, -e) : lerp(56, 28 + m.reach, pe), lerp(-98, e < 0 ? -158 : -148, e < 0 ? -e : pe)]; P.lean = e < 0 ? -0.06 : 0.14 * pe; P.hB = [-30, -120]; }
-      else { P.fF = [e < 0 ? 30 : lerp(32, 28 + m.reach * 0.6, pe), e < 0 ? lerp(0, -70, -e) : lerp(0, -58, pe)]; P.lean = e < 0 ? -0.1 : -0.06 + 0.16 * pe; P.hF = [30, -120]; P.hB = [-50, -130]; }
+      const a = m.startup, b = a + m.active, e = e3(k, a, b), pe = Math.max(0, e), we = e < 0 ? -e : 0;
+      const L2 = (p, q, u) => [lerp(p[0], q[0], u), lerp(p[1], q[1], u)];
+      const h0 = [56, -98], hb0 = [-44, -100], f0 = [32, 0];
+      const W2 = (idle, wind, hit) => e < 0 ? L2(idle, wind, we) : L2(idle, hit, pe);
+      const an = m.anim || (m.id === 'punch' ? 'jab' : 'kick'), act = k > a && k <= b;
+      switch (an) {
+        case 'drill': P.hF = W2(h0, [20, -130], [104, -142]); if (act) { P.hF[0] += Math.sin(t * 2.2) * 5; P.hF[1] += Math.cos(t * 2.6) * 3; } P.hB = [-30, -120]; P.lean = e < 0 ? -0.08 * we : 0.12 * pe; break;
+        case 'stomp': P.fF = W2(f0, [44, -95], [50, 0]); P.hF = W2(h0, [56, -180], [70, -120]); P.hB = W2(hb0, [-50, -180], [-60, -120]); P.drop = 12 * pe; P.lean = e < 0 ? -0.1 * we : 0.05 * pe; break;
+        case 'chop': P.hF = W2(h0, [10, -240], [104, -118]); P.hB = [-40, -150]; P.lean = e < 0 ? -0.12 * we : 0.2 * pe; break;
+        case 'grab': P.hF = W2(h0, [40, -120], [92, -120]); P.hB = W2(hb0, [30, -120], [80, -130]); P.lean = e < 0 ? 0.05 : 0.15 * pe;
+          if (k > b) { const q = pe; P.hF = L2(h0, [-20, -235], q); P.hB = L2(hb0, [-50, -225], q); P.lean = -0.45 * q; P.dy = -10 * q; } break;
+        case 'lasso': P.hF = e < 0 ? [10 + Math.cos(t * 0.6) * 34, -228 + Math.sin(t * 0.6) * 10] : L2(h0, [104, -138], pe); P.lean = 0.1 * pe; break;
+        case 'hopstomp': { const q = e < 0 ? we : pe; P.hF = L2(h0, [60, -205], q); P.hB = L2(hb0, [-50, -205], q); P.fF = W2(f0, [40, -60], [70, -10]); if (air) P.fB = [-20, -30]; break; }
+        case 'thrust': P.hF = W2(h0, [-10, -130], [110, -138]); P.hB = W2(hb0, [-60, -170], [-70, -180]); P.lean = e < 0 ? -0.1 * we : 0.28 * pe; P.drop = 10 * pe; break;
+        case 'counter': { const q = e < 0 ? we : pe; P.hF = L2(h0, [84, -140], q); P.hB = L2(hb0, [62, -130], q); P.lean = 0.05 * Math.sin(t * 0.3); P.face = 'guard'; break; }
+        case 'belly': P.bellyS = 1 + 0.4 * pe - 0.06 * we; P.sx = 1 + 0.06 * pe; P.lean = e < 0 ? 0.1 * we : -0.18 * pe; P.hF = W2(h0, [30, -110], [-20, -120]); P.hB = [-60, -110]; if (act) P.jig = Math.sin(t * 1.5) * 4; break;
+        case 'pour': P.hF = W2(h0, [50, -160], [96, -70]); P.lean = e < 0 ? -0.05 * we : 0.2 * pe; P.drop = 8 * pe; break;
+        case 'squirt': P.hF = W2(h0, [30, -110], [100, -145]); P.lean = 0.1 * pe; break;
+        case 'slash2': P.hF = e < 0 ? L2(h0, [0, -200], we) : act ? ((Math.floor((k - a) / 5) & 1) ? [100, -110] : [96, -178]) : L2(h0, [96, -140], pe); P.lean = 0.12 * pe; break;
+        case 'mallet': P.hF = W2(h0, [-30, -245], [106, -70]); P.hB = W2(hb0, [-30, -235], [90, -80]); P.lean = e < 0 ? -0.2 * we : 0.3 * pe; P.drop = 14 * pe; break;
+        case 'tray': P.hF = e < 0 ? L2(h0, [-70, -150], we) : act ? [lerp(-70, 105, (k - a) / m.active), -150] : L2(h0, [100, -150], pe); P.lean = 0.1 * pe; break;
+        case 'shake': P.hF = e < 0 ? [50 + Math.sin(t * 2.5) * 14, -140 + Math.cos(t * 2.7) * 10] : L2(h0, [90, -80], pe); P.hB = e < 0 ? [20 + Math.sin(t * 2.5) * 14, -130] : hb0; break;
+        case 'fork': P.hF = W2(h0, [30, -120], [100, -132]); P.lean = 0.1 * pe; break;
+        case 'sweep': P.drop = 30 * Math.max(we, pe); P.fF = W2(f0, [20, 0], [120, -6]); P.lean = e < 0 ? -0.05 : -0.22 * pe; P.hF = [40, -80]; P.hB = [-60, -70]; break;
+        case 'lurch': P.hF = W2(h0, [-30, -170], [100, -125]); P.lean = e < 0 ? -0.15 * we + Math.sin(t * 0.3) * 0.05 : 0.38 * pe; P.jig = Math.sin(t * 0.5) * 5; break;
+        case 'burp': { const q = e < 0 ? we : pe; P.lean = e < 0 ? -0.2 * we : 0.16 * pe; P.bellyS = 1 + 0.12 * q; P.hF = [40, -130]; P.hB = [-50, -120]; P.dy = -we * 6; break; }
+        case 'uppercut': P.hF = e < 0 ? L2(h0, [50, -50], we) : L2(h0, [70, -255], pe); P.dy = act ? -12 : 0; P.lean = e < 0 ? 0.15 * we : -0.1 * pe; break;
+        case 'towel': P.hF = W2(h0, [-50, -180], [96, -150]); P.lean = e < 0 ? -0.15 * we : 0.15 * pe; break;
+        case 'flop': P.lean = e < 0 ? -0.1 * we : 1.15 * pe; P.drop = 26 * pe; if (pe > 0.3) { P.hF = [110, -70]; P.hB = [90, -70]; P.fF = [10, -40]; P.fB = [-30, -50]; } break;
+        case 'jab': P.hF = [e < 0 ? lerp(56, -10, -e) : lerp(56, 28 + (m.reach || 80), pe), lerp(-98, e < 0 ? -158 : -148, e < 0 ? -e : pe)]; P.lean = e < 0 ? -0.06 : 0.14 * pe; P.hB = [-30, -120]; break;
+        default: P.fF = [e < 0 ? 30 : lerp(32, 28 + (m.reach || 96) * 0.6, pe), e < 0 ? lerp(0, -70, -e) : lerp(0, -58, pe)]; P.lean = e < 0 ? -0.1 : -0.06 + 0.16 * pe; P.hF = [30, -120]; P.hB = [-50, -130];
+      }
+    } else if (m.kind === 'beam') {
+      const on = k > m.startup && k <= m.startup + m.active; P.lean = on ? 0.06 : -0.04; P.hF = [40, -110]; P.hB = [-50, -110]; P.jig = k <= m.startup ? Math.sin(t * 2) * 2 : 0; P.face = 'shout';
+    } else if (m.kind === 'bite') {
+      if (k < m.startup) { P.drop = 22; P.lean = -0.1; P.hF = [30, -90]; P.hB = [-30, -90]; } else { P.lean = 0.35; P.hF = [90, -175]; P.hB = [80, -115]; P.fF = [20, -30]; P.fB = [-30, -24]; P.face = 'shout'; }
     } else if (m.kind === 'dash') {
       if (k <= m.startup) { P.drop = 22; P.lean = -0.12; P.hF = [-30, -110]; P.hB = [-60, -100]; }
       else if (m.slide) { P.drop = 34; P.lean = 0.7; P.fF = [70, -8]; P.fB = [16, -4]; P.hF = [90, -90]; P.hB = [60, -70]; P.bellyS = 1.08; }
@@ -143,6 +176,7 @@ function drawFighter(c, f) {
   limb(c, g.sxF, g.syF + 4, P.hF[0], hy2, 26 * (ch.armW || 1), armF, 14);
   circ(c, P.hF[0], hy2, 14 * Math.max(0.7, ch.armW || 1), armF, line, 3);
   if (dec.hand && !P.drink) dec.hand(c, g, P.hF[0], hy2);
+  drawMoveProp(c, f, g, P.hF[0], hy2);
   if (armF !== skin) { c.fillStyle = '#6b7a84'; c.fillRect(g.sxF + (P.hF[0] - g.sxF) * 0.45 - 3, g.syF + (hy2 - g.syF) * 0.45, 6, 6); }
   if (P.drink) { // vaso de jugo de piña
     const lvl = 1 - ((t % 300) / 300) * 0.9;
@@ -166,4 +200,31 @@ function drawFace(c, g, P) {
     default: eyes(); c.beginPath(); c.moveTo(e1[0] - 5, e1[1] - 8); c.lineTo(e1[0] + 5, e1[1] - 6); c.moveTo(e2[0] + 5, e2[1] - 8); c.lineTo(e2[0] - 5, e2[1] - 6); c.stroke(); c.beginPath(); c.moveTo(hx + 9, hy + 14); c.quadraticCurveTo(hx + 16, hy + 17, hx + 23, hy + 13); c.stroke();
   }
   circ(c, hx + 25, hy + 3, 3, 'rgba(120,60,30,0.4)'); c.lineCap = 'butt';
+}
+
+// ---------- Utilería de cada golpe (en coordenadas del luchador) ----------
+function drawMoveProp(c, f, g, hx, hy) {
+  const m = f.move; if (f.state !== 'attack' || !m) return;
+  const a = m.startup, b = a + (m.active || 0), k = f.mf, act = k > a && k <= b, t = f.anim;
+  if (m.horns && k > a) { for (const s of [-1, 1]) { c.beginPath(); c.moveTo(g.hx + 4 + s * 14, g.hy - g.hr + 8); c.quadraticCurveTo(g.hx + 30 + s * 6, g.hy - g.hr - 6 + s * 4, g.hx + 52, g.hy - g.hr - 18 + s * 14); c.lineTo(g.hx + 10 + s * 14, g.hy - g.hr + 16); c.closePath(); fillStroke(c, '#fff6e0', '#5a4020', 2.5); } }
+  const sx = 26, sy = -146, ang = Math.atan2(hy - sy, hx - sx);
+  switch (m.prop) {
+    case 'drill': c.save(); c.translate(hx, hy); c.rotate(ang); poly(c, [[8, -13], [52, 0], [8, 13]], '#c0c8cf', '#4a5a64', 2.5); c.strokeStyle = '#4a5a64'; c.lineWidth = 2; for (let i = 0; i < 4; i++) { const x = 14 + i * 9 + (act ? (t * 3) % 9 : 0); c.beginPath(); c.moveTo(x, -12 + i * 2.5); c.lineTo(x + 5, 12 - i * 2.5); c.stroke(); } c.restore(); break;
+    case 'lasso': {
+      if (k <= a) { c.save(); c.translate(hx, hy - 24); c.rotate(t * 0.4); ell(c, 0, 0, 30, 10, null, '#c8453a', 6); c.restore(); break; }
+      const far = (m.far || 160) - 10, ext = act ? 1 : Math.max(0, 1 - (k - b) / 8), L = lerp(hx, far, ext);
+      c.lineCap = 'round'; for (const [col, w] of [['#7a2a20', 11], ['#c8453a', 8], ['#ffe8d0', 3]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(hx, hy); for (let i = 1; i <= 12; i++) { const x = lerp(hx, L, i / 12); c.lineTo(x, lerp(hy, -135, i / 12) + Math.sin(i * 1.3 + t * 0.6) * 6); } c.stroke(); }
+      if (ext > 0.5) ell(c, L, -135, 18, 26, null, '#c8453a', 6); c.lineCap = 'butt'; break; }
+    case 'sword': c.save(); c.translate(hx, hy); c.rotate(ang); c.strokeStyle = '#e8eef2'; c.lineWidth = 4; c.beginPath(); c.moveTo(6, 0); c.lineTo(78, 0); c.stroke(); c.strokeStyle = '#ffd400'; c.lineWidth = 5; c.beginPath(); c.moveTo(6, -9); c.lineTo(6, 9); c.stroke(); c.restore(); break;
+    case 'cape': if (k >= a - 2 && k <= b + 6) { const sw = Math.sin(t * 0.35) * 14; poly(c, [[hx - 24, hy - 14], [hx + 30, hy - 20], [hx + 44 + sw, -6], [hx - 18 + sw, -2]], '#d4142b', '#ffd400', 3); poly(c, [[hx - 14, hy - 6], [hx + 18, hy - 10], [hx + 26 + sw, -20], [hx - 8 + sw, -18]], '#ff3b5a'); } break;
+    case 'frosting': if (k > a - 4 && k <= b + 4) { c.lineCap = 'round'; c.strokeStyle = '#c97a9a'; c.lineWidth = 13; c.beginPath(); c.moveTo(hx + 4, hy); c.quadraticCurveTo(hx + 20, hy * 0.5, hx + 14, -2); c.stroke(); c.strokeStyle = '#fbe3ee'; c.lineWidth = 9; c.stroke(); c.lineCap = 'butt'; } break;
+    case 'mustard': c.save(); c.translate(hx, hy); c.rotate(ang); rrect(c, -4, -9, 30, 18, 5, '#ffcc00', '#a87a00', 2); poly(c, [[26, -5], [40, 0], [26, 5]], '#ff3b3b', '#7a0000', 1.5); c.restore(); break;
+    case 'mallet': c.save(); c.translate(hx, hy); c.rotate(ang); c.fillStyle = '#9a6a3a'; c.fillRect(0, -4, 48, 8); rrect(c, 40, -18, 26, 36, 4, '#d0d0d0', '#555', 2.5); for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) circ(c, 63, -13 + j * 8 + (i & 1) * 2, 1.6, '#555'); c.restore(); break;
+    case 'tray': ell(c, hx + 16, hy, 34, 9, '#cfd8dc', '#607d8b', 2.5, ang * 0.3); break;
+    case 'towel': {
+      const far = (m.far || 170) - 5, tip = act ? far : k > b ? lerp(hx + 30, far, Math.max(0, 1 - (k - b) / 6)) : hx - 50;
+      const ty = act ? -145 : k > b ? -120 : hy + 40; c.lineCap = 'round'; c.strokeStyle = '#3b6fb0'; c.lineWidth = 16; c.beginPath(); c.moveTo(hx, hy); c.quadraticCurveTo((hx + tip) / 2, hy - 40, tip, ty); c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 11; c.stroke();
+      if (act) { c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 3; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(tip, ty, 14 + i * 7, -0.8, 0.8); c.stroke(); } } c.lineCap = 'butt'; break; }
+  }
+  if (m.kind === 'normal' && act && !m.proj && !m.counter && !m.trap) { const far = m.far ?? (20 + (m.reach || 80)); c.save(); c.globalAlpha = 0.45; c.strokeStyle = m.hitCol || '#ffffff'; c.lineWidth = 5; c.beginPath(); c.arc(far * 0.55, (m.y0 + m.y1) / 2, Math.max(24, (m.y1 - m.y0) * 0.45), -1.1, 1.1); c.stroke(); c.restore(); }
 }

@@ -49,7 +49,7 @@ function drawControls(c) {
   const cx = [0, 230, 330, 465, 610, 715, 820];
   const rows = [['', 'Mover', 'Saltar', 'Agachar/Bloq.', 'Bofetada', 'Pisotón', 'Especial'], ['J1', 'A / D', 'W', 'S', 'F', 'G', 'H'], ['J2', '← / →', '↑', '↓', 'K', 'L', 'Ñ  o  J']];
   rows.forEach((r, i) => r.forEach((s, j) => text(c, s, j === 0 ? 90 : cx[j], 128 + i * 30, 17, i === 0 ? '#cfc2ff' : (i === 1 ? '#ff8a80' : '#82b1ff'), j === 0 ? 'left' : 'center')));
-  const ln = ['Bloquea con ↓/S o la tecla hacia atrás (recibes 20% del daño).', 'Gana quien gane 2 rondas · 99 segundos por ronda.', 'Táctil: joystick + botones BOF / PIS / ESP en pantalla.', 'Mando: stick o cruceta · X bofetada · A pisotón · B/Y especial · START.', 'MODO NORMAL: tú contra 5 rivales de la CPU hasta el Templo.', 'MULTIJUGADOR: 2 jugadores en el mismo equipo, escenario libre.'];
+  const ln = ['Bloquea con ↓/S o la tecla hacia atrás (recibes 20% del daño).', 'Cada sumo tiene su propia BOF, PIS y ESP (se ven al elegirlo) · algunos: ↓ + ESP.', 'Táctil: joystick + botones BOF / PIS / ESP en pantalla.', 'Mando: stick o cruceta · X bofetada · A pisotón · B/Y especial · START.', 'MODO NORMAL: tú contra 5 rivales de la CPU hasta el Templo.', 'MULTIJUGADOR: 2 jugadores en el mismo equipo, escenario libre.'];
   ln.forEach((s, i) => text(c, s, W / 2, 238 + i * 34, 17, i < 2 ? '#fff' : i < 4 ? '#9be37a' : '#ffe98a', 'center'));
   if ((T >> 5) & 1) text(c, 'Pulsa START o Esc para volver', W / 2, 500, 22, '#fff', 'center', '#3a1260');
 }
@@ -138,7 +138,7 @@ function cpuThink(f, o) {
   if (--A.t > 0) return [A.hold, E];
   A.hold = {}; A.t = Math.max(5, 30 - L * 5) + (Math.random() * 10 | 0);
   const r = Math.random(), sp = f.ch.special.kind;
-  if (f.cool <= 0 && r < 0.1 + L * 0.05 && (sp === 'proj' ? dist > 230 : dist < (sp === 'leap' ? 400 : 470))) { E.special = true; return [A.hold, E]; }
+  if (f.cool <= 0 && r < 0.1 + L * 0.05 && (sp === 'proj' ? dist > 230 : sp === 'beam' ? dist > 160 : dist < (sp === 'leap' ? 400 : sp === 'bite' ? 260 : 470))) { E.special = true; return [A.hold, E]; }
   if (dist > 132) { A.hold[toward] = true; if (Math.random() < 0.05 + L * 0.01) A.hold.up = true; A.t = 8 + (Math.random() * 14 | 0); }
   else if (r < 0.42 + L * 0.03) E.punch = true;
   else if (r < 0.68 + L * 0.03) E.kick = true;

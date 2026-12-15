@@ -29,12 +29,14 @@ function drawChars(c) {
   for (let p = 0; p < 2; p++) {
     if (p === 1 && mode === 'arcade') { drawArcadeInfo(c); continue; }
     const ch = ROSTER[sel.cur[p]], cx = p ? W - 125 : 125, col = p ? '#4da6ff' : '#ff4d4d';
-    rrect(c, cx - 112, 92, 224, 328, 14, 'rgba(10,4,30,0.7)', col, 3);
+    rrect(c, cx - 112, 92, 224, 344, 14, 'rgba(10,4,30,0.7)', col, 3);
     text(c, p ? 'JUGADOR 2' : 'JUGADOR 1', cx, 112, 16, col, 'center');
     previewFighter(c, ch, cx, 340, 0.9, p ? -1 : 1, p === 1 && sel.cur[0] === sel.cur[1], T);
     fitText(c, ch.name, cx, 372, 208, 21, '#fff', 'center', '#000');
     fitText(c, ch.tag, cx, 394, 208, 14, '#d8ccff', 'center');
-    fitText(c, 'Especial: ' + ch.special.name, cx, 410, 208, 13, '#ffd23f', 'center');
+    const mv = ch.moves || {};
+    fitText(c, 'BOF: ' + (mv.punch ? mv.punch.name : 'Bofetada') + ' · PIS: ' + (mv.kick ? mv.kick.name : 'Pisotón'), cx, 410, 212, 12, '#9fe8ff', 'center');
+    fitText(c, 'ESP: ' + ch.special.name + (ch.special2 ? ' · ↓ESP: ' + ch.special2.name : ''), cx, 426, 212, 12, '#ffd23f', 'center');
   }
   text(c, mode === 'arcade' ? 'MODO NORMAL · elige tu luchador (A/D/W/S · F confirmar · G cancelar · o toca)' : 'J1: A/D/W/S elegir · F confirmar · G cancelar        J2: flechas elegir · K confirmar · L cancelar', W / 2, 475, 15, '#fff', 'center');
   text(c, sel.done[0] && (sel.done[1] || mode === 'arcade') ? (mode === 'arcade' ? '¡A pelear!' : '¡A elegir escenario!') : 'Esc: volver al título', W / 2, 505, 15, '#cfc2ff', 'center');
@@ -85,8 +87,10 @@ function drawFight(c) {
   drawStage(c, STAGES[stageIdx], T);
   const [a, b] = M.f;
   for (const f of M.f) { const h = clamp((GROUND - f.y) / 160, 0, 1); ell(c, f.x, GROUND + 6, 62 * (1 - h * 0.4), 11 * (1 - h * 0.4), 'rgba(0,0,0,' + (0.35 - h * 0.15) + ')'); }
+  drawTraps(c); for (const f of M.f) drawStatus(c, f);
   drawFighter(c, a); drawFighter(c, b);
   for (const p of M.proj) projectileDraw(c, p);
+  drawBeams(c);
   drawFx(c);
   c.restore();
   drawHUD(c);

@@ -1,5 +1,5 @@
 // ===================== MODELOS 3D DE LOS SUMOS (procedurales, materiales PBR) =====================
-import * as THREE from '../lib/three.module.min.js?v=3d5';
+import * as THREE from '../lib/three.module.min.js?v=3d6';
 const V2 = THREE.Vector2;
 const H = 3.3; // altura del torso
 const tex = {};
@@ -385,6 +385,7 @@ export function poseSumo(m, P, dt) {
     else { bodyY += b * 0.6; aF = [-2.9, 0, -1.2]; aB = [-2.9, 0, 1.2]; }
   }
 
+  else if (st === 'beam') { lean = 0.06; aF = [-0.2, 0, -0.7]; aB = [-0.2, 0, 0.7]; roll = Math.sin(t * 30) * 0.02; }
   else if (st === 'drink') { aF = [-2.3, 0, 0.35]; lean = -0.25 + Math.sin(t * 2) * 0.04; aB[2] = 0.7; }
   if (C.roller && (st === 'rollfwd' || st === 'rollspin' || st === 'cannon' || st === 'rollend')) {
     const dir = P.rolldir || 1;
@@ -393,6 +394,34 @@ export function poseSumo(m, P, dt) {
   } else if (m.body.rotation.z && st !== 'tumble') { m.body.rotation.z = lerp(m.body.rotation.z, roll, 0.3); }
   if (C.bellyBump && (st === 'punch' || st === 'kick')) { const e = st === 'punch' ? (k < 0.3 ? k / 0.3 : 1 - (k - 0.3) / 0.7) : (k < 0.45 ? k / 0.45 : Math.max(0, 1 - (k - 0.45) * 3)); lean = -0.35 * e; aF = [0.4 * e, 0, -0.9]; aB = [0.4 * e, 0, 0.9]; bodyY += st === 'kick' ? e * 0.8 : 0; m.torso.scale.z *= 1 + 0.18 * e; lF = 0; lFz = 0; }
   if (C.multiKick && (st === 'kick' || st === 'frenzy' || st === 'airkick')) { const ph = t * 38; lF = Math.max(0, Math.sin(ph)) * 1.5; lB = Math.max(0, -Math.sin(ph)) * 1.5; lFz = Math.abs(Math.sin(ph)) * 0.6; roll = Math.sin(ph) * 0.12; bodyY += Math.abs(Math.sin(t * 19)) * 0.5; aF = [-1.2, 0, -1.3]; aB = [-1.2, 0, 1.3]; }
+  const an = P.anim;
+  if (an && (st === 'punch' || st === 'kick')) {
+    const ks = P.ks || 0.3, ka = P.ka || 0.5, we = k < ks ? k / ks : 0, pe = k < ks ? 0 : k <= ka ? 1 : Math.max(0, 1 - (k - ka) / Math.max(0.01, 1 - ka)), W = k < ks;
+    switch (an) {
+      case 'drill': aF = [W ? lerp(-0.4, 0.5, we) : lerp(-0.42, -1.55, pe), 0, -0.05]; if (pe > 0.9) roll = Math.sin(t * 60) * 0.05; lean = 0.15 * pe; break;
+      case 'stomp': lF = W ? 1.8 * we : 0; bodyY -= 0.4 * pe; aF = [-1.8 * Math.max(we, pe * 0.5), 0, -0.9]; aB = [-1.8 * Math.max(we, pe * 0.5), 0, 0.9]; break;
+      case 'chop': aF = [W ? -3.0 * we : lerp(-0.4, -1.1, pe), 0, -0.2]; lean = W ? -0.15 * we : 0.25 * pe; break;
+      case 'grab': aF = [-1.5 * Math.max(we, pe), 0, -0.15]; aB = [-1.5 * Math.max(we, pe), 0, 0.15]; if (k > ka) { lean = -0.7 * pe; aF = [-3.0 * pe, 0, -0.2]; aB = [-3.0 * pe, 0, 0.2]; } break;
+      case 'lasso': aF = W ? [-2.9, 0, -0.4 + Math.sin(t * 20) * 0.4] : [lerp(-0.4, -1.6, pe), 0, -0.1]; break;
+      case 'hopstomp': aF = [-2.6, 0, -0.6]; aB = [-2.6, 0, 0.6]; lF = 0.9; lFz = 0.5; break;
+      case 'thrust': aF = [W ? 0.6 * we : lerp(-0.4, -1.57, pe), 0, 0.05]; lean = 0.32 * pe; bodyY -= 0.3 * pe; break;
+      case 'counter': aF = [-1.35, 0, -0.25]; aB = [-1.35, 0, 0.25]; lean = 0.05; roll = Math.sin(t * 6) * 0.06; break;
+      case 'belly': lean = W ? 0.15 * we : -0.45 * pe; aF = [0.6, 0, -0.9]; aB = [0.6, 0, 0.9]; m.torso.scale.z *= 1 + 0.3 * pe; m.torso.scale.x *= 1 + 0.1 * pe; break;
+      case 'pour': aF = [W ? -2.0 * we : -1.0, 0, -0.2]; lean = 0.2 * pe; break;
+      case 'squirt': aF = [-1.5 * Math.max(we, pe) - 0.2, 0, -0.15]; break;
+      case 'slash2': aF = [W ? -2.6 * we : lerp(-0.4, (Math.floor(t * 12) % 2 ? -2.2 : -0.9), pe), 0, -0.3]; break;
+      case 'mallet': aF = [W ? -3.1 * we : lerp(-0.4, -0.9, pe), 0, -0.15]; aB = [aF[0], 0, 0.15]; lean = W ? -0.25 * we : 0.4 * pe; break;
+      case 'tray': aF = [-1.5, 0, W ? 0.9 * we : lerp(-0.42, -1.5, pe)]; roll = 0.1 * pe; break;
+      case 'shake': if (W) { aF = [-1.2 + Math.sin(t * 40) * 0.3, 0, -0.4]; aB = [-1.2 + Math.cos(t * 40) * 0.3, 0, 0.4]; } else aF = [-2.0 * pe - 0.4, 0, -0.2]; break;
+      case 'fork': aF = [W ? 0.4 * we : lerp(-0.3, -1.55, pe), 0, -0.05]; lean = 0.12 * pe; break;
+      case 'sweep': bodyY -= 0.9 * Math.max(we, pe); lFz = 1.6 * pe; lF = 0.25 * pe; lean = -0.25 * pe; aF = [-0.6, 0, -0.9]; aB = [-0.6, 0, 0.9]; break;
+      case 'lurch': lean = W ? -0.2 * we : 0.6 * pe; roll = Math.sin(t * 3) * 0.2; aF = [W ? -2.6 * we : -1.5 * pe, 0, -0.5]; break;
+      case 'burp': { const q = Math.max(we, pe); lean = W ? -0.3 * we : 0.2 * pe; m.torso.scale.x *= 1 + 0.12 * q; m.torso.scale.z *= 1 + 0.12 * q; aF = [-0.3, 0, -0.8]; aB = [-0.3, 0, 0.8]; break; }
+      case 'uppercut': aF = [W ? 0.5 * we : -3.0 * pe, 0, -0.2]; bodyY += 0.5 * pe; lean = -0.12 * pe; break;
+      case 'towel': aF = [W ? -2.6 * we : -1.5 * pe, 0, W ? 0.6 : -0.1]; lean = W ? -0.15 * we : 0.15 * pe; break;
+      case 'flop': lean = W ? -0.15 * we : 1.35 * pe; bodyY -= 1.2 * pe; aF = [-2.9 * pe, 0, -0.2]; aB = [-2.9 * pe, 0, 0.2]; break;
+    }
+  }
   if (m.prop) m.prop.rotation.y = t * 14;
   if (m.mouse) { m.mouse.visible = !P.mouseOut; m.mouse.rotation.x = Math.sin(t * 12) * 0.08; m.mouse.position.y = m.mouse.userData.y0 ?? (m.mouse.userData.y0 = m.mouse.position.y); m.mouse.position.y += Math.abs(Math.sin(t * 6)) * 0.08; }
   if (C.drunk && (st === 'idle' || st === 'walk')) { roll += Math.sin(t * 1.7) * 0.14; lean += Math.sin(t * 1.1) * 0.08; }
@@ -416,8 +445,8 @@ export function poseSumo(m, P, dt) {
   m.inner.rotation.z = lerp(m.inner.rotation.z || 0, st === 'walk' ? Math.sin(t * 5.2) * 0.05 : sp.y * 0.25, sm);
   if (st === 'walk') { roll += Math.sin(t * 5.2) * 0.05; bodyY += 0; m.body.position.x = Math.sin(t * 5.2) * 0.12; } else m.body.position.x = lerp(m.body.position.x, 0, sm);
   // anticipación (wind-up) y seguimiento en golpes
-  if (st === 'punch' && !C.bellyBump) { if (k < 0.22) { const w = k / 0.22; aF = [lerp(0, 0.7, w), 0, lerp(-0.42, -0.7, w)]; lean = -0.12 * w; } else if (k < 0.45) { const w = (k - 0.22) / 0.23; aF = [lerp(0.7, -1.6, w), 0, lerp(-0.7, -0.05, w)]; lean = lerp(-0.12, 0.24, w); } else { const w = (k - 0.45) / 0.55; aF = [lerp(-1.6, -0.2, w * w), 0, lerp(-0.05, -0.42, w)]; lean = lerp(0.24, 0, w); } }
-  if (st === 'kick' && !C.multiKick && !C.bellyBump) { if (k < 0.2) { const w = k / 0.2; lF = -0.0; lean = -0.14 * w; roll = -0.08 * w; bodyY -= 0.15 * w; } }
+  if (st === 'punch' && !C.bellyBump && !P.anim) { if (k < 0.22) { const w = k / 0.22; aF = [lerp(0, 0.7, w), 0, lerp(-0.42, -0.7, w)]; lean = -0.12 * w; } else if (k < 0.45) { const w = (k - 0.22) / 0.23; aF = [lerp(0.7, -1.6, w), 0, lerp(-0.7, -0.05, w)]; lean = lerp(-0.12, 0.24, w); } else { const w = (k - 0.45) / 0.55; aF = [lerp(-1.6, -0.2, w * w), 0, lerp(-0.05, -0.42, w)]; lean = lerp(0.24, 0, w); } }
+  if (st === 'kick' && !C.multiKick && !C.bellyBump && !P.anim) { if (k < 0.2) { const w = k / 0.2; lF = -0.0; lean = -0.14 * w; roll = -0.08 * w; bodyY -= 0.15 * w; } }
   if (st === 'throw') { lean += k < 0.45 ? -0.08 : 0.06; }
   if (st === 'win') { roll += Math.sin(t * 4) * 0.06; }
   if (st === 'hit') { m.inner.rotation.x = Math.sin(t * 26) * 0.05 * Math.min(1, (P.impact || 0) + 0.3); } else m.inner.rotation.x = lerp(m.inner.rotation.x || 0, 0, sm);

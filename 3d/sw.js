@@ -1,11 +1,11 @@
 /* Sumos de Piñas — service worker (PWA, actualizaciones automáticas) */
 'use strict';
-var VERSION = 'pwa-4';
+var VERSION = 'pwa-5';
 var PREFIX = 'sumos-3d-';
 var CACHE = PREFIX + VERSION;
 var SCOPE = new URL(self.registration.scope).pathname;
 var INDEX = SCOPE + 'index.html';
-var PRECACHE = ['./', './index.html', './manifest.webmanifest', './pwa.js', './src/style.css', './src/main.js', './src/models.js', './src/stages.js', './lib/three.module.min.js', './lib/RoomEnvironment.js', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
+var PRECACHE = ['./', './index.html', './manifest.webmanifest', './pwa.js', './src/style.css', './src/main.js', './src/models.js', './src/stages.js', './src/moves.js', './lib/three.module.min.js', './lib/RoomEnvironment.js', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 // Rutas de este scope que maneja OTRO service worker (la versión 3D tiene el suyo)
 var EXCLUDE = [];
 
